@@ -1,0 +1,51 @@
+import "dotenv/config";
+import { z } from "zod";
+
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().positive().default(5000),
+  MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
+  JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
+  JWT_EXPIRES_IN: z.string().default("1d"),
+  QR_SECRET: z.string().min(32, "QR_SECRET must be at least 32 characters"),
+  CLIENT_URL: z.string().default("http://localhost:5173"),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
+});
+
+// Pure function, so it can be unit tested without touching process.env
+export function parseEnv(raw) {
+  const result = schema.safeParse(raw);
+  if (!result.success) {
+    return {
+      ok: false,
+      errors: result.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`),
+    };
+  }
+  return { ok: true, data: result.data };
+}
+
+const result = parseEnv(process.env);
+
+if (!result.ok) {
+  process.stderr.write(
+    `Invalid environment configuration:\n${result.errors.map((e) => `  - ${e}`).join("\n")}\n`,
+  );
+  process.exit(1);
+}
+
+const data = result.data;
+
+export const env = Object.freeze({
+  nodeEnv: data.NODE_ENV,
+  isProduction: data.NODE_ENV === "production",
+  isTest: data.NODE_ENV === "test",
+  port: data.PORT,
+  mongodbUri: data.MONGODB_URI,
+  jwtSecret: data.JWT_SECRET,
+  jwtExpiresIn: data.JWT_EXPIRES_IN,
+  qrSecret: data.QR_SECRET,
+  corsOrigins: data.CLIENT_URL.split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+  logLevel: data.LOG_LEVEL,
+});
