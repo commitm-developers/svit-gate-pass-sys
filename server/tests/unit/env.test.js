@@ -21,8 +21,7 @@ describe("parseEnv", () => {
   });
 
   it("fails when MONGODB_URI is missing", () => {
-    const { MONGODB_URI: _omit, ...rest } = valid;
-    const result = parseEnv({ ...rest });
+    const result = parseEnv({ ...valid, MONGODB_URI: undefined });
     expect(result.ok).toBe(false);
     expect(result.errors.join(" ")).toContain("MONGODB_URI");
   });
