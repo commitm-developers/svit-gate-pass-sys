@@ -1,25 +1,33 @@
 import "dotenv/config";
 import { z } from "zod";
 
+const MONGO_URI_PATTERN = /^mongodb(\+srv)?:\/\//;
+
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(5000),
-  MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
-  JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
+  MONGODB_URI: z.string().regex(MONGO_URI_PATTERN, "must start with mongodb:// or mongodb+srv://"),
+  JWT_SECRET: z.string().min(32, "must be at least 32 characters"),
   JWT_EXPIRES_IN: z.string().default("1d"),
-  QR_SECRET: z.string().min(32, "QR_SECRET must be at least 32 characters"),
+  QR_SECRET: z.string().min(32, "must be at least 32 characters"),
   CLIENT_URL: z.string().default("http://localhost:5173"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
 });
+
+// Every variable the app reads. A test checks that .env.example lists all of them.
+export const ENV_KEYS = Object.keys(schema.shape);
+
+function formatIssue(issue) {
+  const name = issue.path.join(".");
+  const isMissing = /received undefined/i.test(issue.message) || issue.message === "Required";
+  return `${name}: ${isMissing ? "is required but missing" : issue.message}`;
+}
 
 // Pure function, so it can be unit tested without touching process.env
 export function parseEnv(raw) {
   const result = schema.safeParse(raw);
   if (!result.success) {
-    return {
-      ok: false,
-      errors: result.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`),
-    };
+    return { ok: false, errors: result.error.issues.map(formatIssue) };
   }
   return { ok: true, data: result.data };
 }
