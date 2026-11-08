@@ -12,7 +12,10 @@ export default [
       globals: globals.node,
     },
     rules: {
-      "no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+      "no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", ignoreRestSiblings: true },
+      ],
       "no-console": ["warn", { allow: ["warn", "error", "info"] }],
       eqeqeq: "error",
       "prefer-const": "error",
