@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate } from "react-router-dom";
 import ProtectedRoute from "../routes/ProtectedRoute.jsx";
 import RoleRoute from "../routes/RoleRoute.jsx";
 import AppLayout from "../components/layout/AppLayout.jsx";
+import PublicLayout from "../components/layout/PublicLayout.jsx";
 import LoginPage from "../pages/public/LoginPage.jsx";
 import RegisterPage from "../pages/public/RegisterPage.jsx";
 import NotFoundPage from "../pages/public/NotFoundPage.jsx";
@@ -27,8 +28,13 @@ function HomeRedirect() {
 }
 
 export const router = createBrowserRouter([
-  { path: ROUTES.LOGIN, element: <LoginPage /> },
-  { path: ROUTES.REGISTER, element: <RegisterPage /> },
+  {
+    element: <PublicLayout />,
+    children: [
+      { path: ROUTES.LOGIN, element: <LoginPage /> },
+      { path: ROUTES.REGISTER, element: <RegisterPage /> },
+    ],
+  },
   {
     element: <ProtectedRoute />,
     children: [
