@@ -12,6 +12,9 @@ const schema = z.object({
   QR_SECRET: z.string().min(32, "must be at least 32 characters"),
   CLIENT_URL: z.string().default("http://localhost:5173"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
+  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  CLOUDINARY_API_KEY: z.string().optional(),
+  CLOUDINARY_API_SECRET: z.string().optional(),
 });
 
 // Every variable the app reads. A test checks that .env.example lists all of them.
@@ -56,4 +59,9 @@ export const env = Object.freeze({
     .map((origin) => origin.trim())
     .filter(Boolean),
   logLevel: data.LOG_LEVEL,
+  cloudinary: Object.freeze({
+    cloudName: data.CLOUDINARY_CLOUD_NAME || "",
+    apiKey: data.CLOUDINARY_API_KEY || "",
+    apiSecret: data.CLOUDINARY_API_SECRET || "",
+  }),
 });
