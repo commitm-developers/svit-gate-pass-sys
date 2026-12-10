@@ -15,6 +15,10 @@ const schema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
+  ADMIN_USERNAME: z.string().optional(),
+  ADMIN_EMAIL: z.string().optional(),
+  ADMIN_PASSWORD: z.string().optional(),
+  ADMIN_NAME: z.string().optional(),
 });
 
 // Every variable the app reads. A test checks that .env.example lists all of them.
@@ -63,5 +67,11 @@ export const env = Object.freeze({
     cloudName: data.CLOUDINARY_CLOUD_NAME || "",
     apiKey: data.CLOUDINARY_API_KEY || "",
     apiSecret: data.CLOUDINARY_API_SECRET || "",
+  }),
+  admin: Object.freeze({
+    username: data.ADMIN_USERNAME || "",
+    email: data.ADMIN_EMAIL || "",
+    password: data.ADMIN_PASSWORD || "",
+    name: data.ADMIN_NAME || "",
   }),
 });
