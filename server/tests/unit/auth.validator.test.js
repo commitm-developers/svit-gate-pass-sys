@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { registerSchema } from "../../src/modules/auth/auth.validator.js";
+import { loginSchema, registerSchema } from "../../src/modules/auth/auth.validator.js";
 
 describe("registerSchema", () => {
   const validPayload = {
@@ -60,5 +60,47 @@ describe("registerSchema", () => {
     const result = registerSchema.safeParse({ ...validPayload, name: "   " });
     expect(result.success).toBe(false);
     expect(result.error.issues[0].path).toEqual(["name"]);
+  });
+});
+
+describe("loginSchema", () => {
+  it("accepts identifier and normalizes whitespace and casing", () => {
+    const result = loginSchema.safeParse({
+      identifier: "  Student_01 ",
+      password: "Password123",
+    });
+    expect(result.success).toBe(true);
+    expect(result.data).toEqual({
+      identifier: "student_01",
+      password: "Password123",
+    });
+  });
+
+  it("accepts email or username as aliases for identifier", () => {
+    const emailResult = loginSchema.safeParse({
+      email: "  Student01@SVIT.edu.in ",
+      password: "Password123",
+    });
+    expect(emailResult.success).toBe(true);
+    expect(emailResult.data.identifier).toBe("student01@svit.edu.in");
+
+    const usernameResult = loginSchema.safeParse({
+      username: "  Student_01 ",
+      password: "Password123",
+    });
+    expect(usernameResult.success).toBe(true);
+    expect(usernameResult.data.identifier).toBe("student_01");
+  });
+
+  it("rejects missing login identifier", () => {
+    const result = loginSchema.safeParse({ password: "Password123" });
+    expect(result.success).toBe(false);
+    expect(result.error.issues[0].path).toEqual(["identifier"]);
+  });
+
+  it("rejects missing password", () => {
+    const result = loginSchema.safeParse({ identifier: "student_01" });
+    expect(result.success).toBe(false);
+    expect(result.error.issues[0].path).toEqual(["password"]);
   });
 });
