@@ -34,3 +34,19 @@ export const registerSchema = z.object({
     .max(100, "Name must be at most 100 characters")
     .optional(),
 });
+
+export const loginSchema = z
+  .object({
+    identifier: z.string().trim().toLowerCase().min(1, "Username or email is required").optional(),
+    email: z.string().trim().toLowerCase().min(1, "Email is required").optional(),
+    username: z.string().trim().toLowerCase().min(1, "Username is required").optional(),
+    password: z.string({ error: "Password is required" }).min(1, "Password is required"),
+  })
+  .refine((data) => Boolean(data.identifier || data.email || data.username), {
+    message: "Username or email is required",
+    path: ["identifier"],
+  })
+  .transform((data) => ({
+    identifier: data.identifier ?? data.email ?? data.username,
+    password: data.password,
+  }));
