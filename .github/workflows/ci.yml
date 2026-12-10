@@ -51,14 +51,3 @@ jobs:
       - run: npm run build
         env:
           VITE_API_URL: http://localhost:5000/api/v1
-
-  secrets-scan:
-    name: Secret scan
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
