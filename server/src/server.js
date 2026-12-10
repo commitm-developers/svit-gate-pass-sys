@@ -8,6 +8,7 @@ const startServer = async () => {
 
   const server = app.listen(env.port, () => {
     logger.info(`Server listening on port ${env.port} (${env.nodeEnv})`);
+    console.log("server runnig and db connected");
   });
 
   const shutdown = (signal) => {
