@@ -34,4 +34,15 @@ npm run dev:client          # http://localhost:5173
 2. `git checkout develop && git pull`, then `git checkout -b feature/<ISSUE-ID>-short-name`.
 3. Commit using Conventional Commits, open a PR into `develop`, request a review.
 
+## Database setup
+
+Every developer uses **their own** database. Never share or commit a real connection string.
+
+**Option A: MongoDB Atlas (free)**
+
+1. Create a free cluster at https://cloud.mongodb.com.
+2. Database Access: add a database user with a password (use a simple password, or URL-encode special characters).
+3. Network Access: add your current IP (or `0.0.0.0/0` for development only).
+4. Connect, Drivers: copy the connection string and put your database name after the host:
+
 Full rules: [CONTRIBUTING.md](CONTRIBUTING.md).

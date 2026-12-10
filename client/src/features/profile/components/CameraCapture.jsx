@@ -1,46 +1,64 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import Button from "../../../components/ui/Button.jsx";
+import { useCamera } from "../../../hooks/useCamera.js";
 
 export default function CameraCapture({ onCapture }) {
-  const videoRef = useRef(null);
-  const [stream, setStream] = useState(null);
-  const [error, setError] = useState("");
-
-  async function startCamera() {
-    try {
-      const media = await navigator.mediaDevices.getUserMedia({ video: true });
-      videoRef.current.srcObject = media;
-      await videoRef.current.play();
-      setStream(media);
-      setError("");
-    } catch {
-      setError("Camera access is unavailable. Check your browser permissions.");
-    }
-  }
+  const { videoRef, stream, error, isStarting, start, stop } = useCamera({ facingMode: "user" });
+  const [capturedUrl, setCapturedUrl] = useState("");
 
   function capture() {
     const video = videoRef.current;
-    if (!video?.videoWidth) return;
+    if (!video?.videoWidth || !video?.videoHeight) return;
+
     const canvas = document.createElement("canvas");
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-    canvas.getContext("2d").drawImage(video, 0, 0);
-    onCapture?.(canvas.toDataURL("image/png"));
-    stream?.getTracks().forEach((track) => track.stop());
-    setStream(null);
+
+    const context = canvas.getContext("2d");
+    if (!context) return;
+
+    context.drawImage(video, 0, 0);
+    const dataUrl = canvas.toDataURL("image/png");
+    setCapturedUrl(dataUrl);
+    onCapture?.(dataUrl);
+    stop();
+  }
+
+  function retake() {
+    setCapturedUrl("");
+    start();
   }
 
   return (
     <div className="camera-capture">
-      <video ref={videoRef} playsInline muted aria-label="Camera preview" />
-      {error && <p className="field-error">{error}</p>}
-      {stream ? (
-        <Button onClick={capture}>Capture photo</Button>
+      {capturedUrl ? (
+        <img src={capturedUrl} alt="Captured student photo" className="camera-preview" />
       ) : (
-        <Button variant="secondary" onClick={startCamera}>
-          Open camera
-        </Button>
+        <video ref={videoRef} playsInline muted autoPlay aria-label="Camera preview" />
       )}
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="camera-actions">
+        {capturedUrl ? (
+          <Button variant="secondary" onClick={retake}>
+            Retake photo
+          </Button>
+        ) : stream ? (
+          <>
+            <Button onClick={capture}>Capture photo</Button>
+            <Button variant="secondary" onClick={stop}>
+              Cancel
+            </Button>
+          </>
+        ) : (
+          <Button variant="secondary" onClick={start} disabled={isStarting}>
+            {isStarting ? "Opening camera..." : "Open camera"}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

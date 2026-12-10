@@ -1,0 +1,67 @@
+import "dotenv/config";
+import { z } from "zod";
+
+const MONGO_URI_PATTERN = /^mongodb(\+srv)?:\/\//;
+
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().positive().default(5000),
+  MONGODB_URI: z.string().regex(MONGO_URI_PATTERN, "must start with mongodb:// or mongodb+srv://"),
+  JWT_SECRET: z.string().min(32, "must be at least 32 characters"),
+  JWT_EXPIRES_IN: z.string().default("1d"),
+  QR_SECRET: z.string().min(32, "must be at least 32 characters"),
+  CLIENT_URL: z.string().default("http://localhost:5173"),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
+  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  CLOUDINARY_API_KEY: z.string().optional(),
+  CLOUDINARY_API_SECRET: z.string().optional(),
+});
+
+// Every variable the app reads. A test checks that .env.example lists all of them.
+export const ENV_KEYS = Object.keys(schema.shape);
+
+function formatIssue(issue) {
+  const name = issue.path.join(".");
+  const isMissing = /received undefined/i.test(issue.message) || issue.message === "Required";
+  return `${name}: ${isMissing ? "is required but missing" : issue.message}`;
+}
+
+// Pure function, so it can be unit tested without touching process.env
+export function parseEnv(raw) {
+  const result = schema.safeParse(raw);
+  if (!result.success) {
+    return { ok: false, errors: result.error.issues.map(formatIssue) };
+  }
+  return { ok: true, data: result.data };
+}
+
+const result = parseEnv(process.env);
+
+if (!result.ok) {
+  process.stderr.write(
+    `Invalid environment configuration:\n${result.errors.map((e) => `  - ${e}`).join("\n")}\n`,
+  );
+  process.exit(1);
+}
+
+const data = result.data;
+
+export const env = Object.freeze({
+  nodeEnv: data.NODE_ENV,
+  isProduction: data.NODE_ENV === "production",
+  isTest: data.NODE_ENV === "test",
+  port: data.PORT,
+  mongodbUri: data.MONGODB_URI,
+  jwtSecret: data.JWT_SECRET,
+  jwtExpiresIn: data.JWT_EXPIRES_IN,
+  qrSecret: data.QR_SECRET,
+  corsOrigins: data.CLIENT_URL.split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+  logLevel: data.LOG_LEVEL,
+  cloudinary: Object.freeze({
+    cloudName: data.CLOUDINARY_CLOUD_NAME || "",
+    apiKey: data.CLOUDINARY_API_KEY || "",
+    apiSecret: data.CLOUDINARY_API_SECRET || "",
+  }),
+});

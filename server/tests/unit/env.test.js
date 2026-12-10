@@ -1,0 +1,74 @@
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { parseEnv, ENV_KEYS } from "../../src/config/env.js";
+
+const valid = {
+  MONGODB_URI: "mongodb://localhost:27017/x",
+  JWT_SECRET: "a".repeat(32),
+  QR_SECRET: "b".repeat(32),
+};
+
+describe("parseEnv", () => {
+  it("applies defaults", () => {
+    const result = parseEnv(valid);
+    expect(result.ok).toBe(true);
+    expect(result.data.PORT).toBe(5000);
+    expect(result.data.NODE_ENV).toBe("development");
+    expect(result.data.CLIENT_URL).toBe("http://localhost:5173");
+  });
+
+  it("converts PORT to a number", () => {
+    expect(parseEnv({ ...valid, PORT: "8080" }).data.PORT).toBe(8080);
+  });
+
+  it("accepts an Atlas mongodb+srv URI", () => {
+    const uri = "mongodb+srv://user:pass@cluster0.abc.mongodb.net/svit?retryWrites=true";
+    expect(parseEnv({ ...valid, MONGODB_URI: uri }).ok).toBe(true);
+  });
+
+  it("says clearly that a missing MONGODB_URI is required", () => {
+    const rest = { ...valid };
+    delete rest.MONGODB_URI;
+    const result = parseEnv(rest);
+    expect(result.ok).toBe(false);
+    expect(result.errors.join(" ")).toContain("MONGODB_URI: is required but missing");
+  });
+
+  it("rejects a MONGODB_URI that is not a mongodb URL", () => {
+    const result = parseEnv({ ...valid, MONGODB_URI: "http://localhost:27017" });
+    expect(result.ok).toBe(false);
+    expect(result.errors.join(" ")).toContain("mongodb://");
+  });
+
+  it("rejects an empty MONGODB_URI", () => {
+    expect(parseEnv({ ...valid, MONGODB_URI: "" }).ok).toBe(false);
+  });
+
+  it("rejects a short JWT_SECRET", () => {
+    const result = parseEnv({ ...valid, JWT_SECRET: "short" });
+    expect(result.ok).toBe(false);
+    expect(result.errors.join(" ")).toContain("JWT_SECRET");
+  });
+
+  it("rejects a short QR_SECRET", () => {
+    expect(parseEnv({ ...valid, QR_SECRET: "short" }).ok).toBe(false);
+  });
+});
+
+describe(".env.example", () => {
+  const text = readFileSync(new URL("../../.env.example", import.meta.url), "utf8");
+  const keys = [...text.matchAll(/^([A-Z0-9_]+)=/gm)].map((match) => match[1]);
+
+  it("lists every variable the app reads", () => {
+    for (const key of ENV_KEYS) {
+      expect(keys, `${key} is missing from .env.example`).toContain(key);
+    }
+  });
+
+  it("does not contain real secrets", () => {
+    for (const key of ["MONGODB_URI", "JWT_SECRET", "QR_SECRET"]) {
+      const line = text.split("\n").find((l) => l.startsWith(`${key}=`));
+      expect(line.trim(), `${key} must be empty in .env.example`).toBe(`${key}=`);
+    }
+  });
+});
