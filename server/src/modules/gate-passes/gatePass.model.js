@@ -76,6 +76,23 @@ const gatePassSchema = new mongoose.Schema(
       ref: "User",
       default: null,
     },
+    // Actual entry moment, confirming guard, and lateness stamped
+    // together by the confirm-entry scan (SCAN-BE-03). returnedAt
+    // (below) is the state machine's generic transition stamp for
+    // the same moment.
+    actualInAt: {
+      type: Date,
+      default: null,
+    },
+    enteredBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    isLate: {
+      type: Boolean,
+      default: false,
+    },
     overdueAt: {
       type: Date,
       default: null,
