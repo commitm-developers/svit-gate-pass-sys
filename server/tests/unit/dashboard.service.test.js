@@ -1,0 +1,135 @@
+import { describe, it, expect } from "vitest";
+import { getStudentStats } from "../../src/modules/dashboard/dashboard.service.js";
+
+const GRACE_MS = 30 * 60 * 1000;
+// Fixed midday IST so IST calendar buckets are deterministic anywhere.
+const NOW = new Date("2026-01-15T12:00:00+05:30");
+const ist = (iso) => new Date(iso);
+
+function makePass(overrides = {}) {
+  return {
+    _id: "pass-1",
+    passNumber: "GP-2601-0001",
+    status: "GENERATED",
+    purpose: "Home visit",
+    validFrom: ist("2026-01-15T09:00:00+05:30"),
+    expectedReturnAt: ist("2026-01-15T18:00:00+05:30"),
+    validTo: ist("2026-01-15T18:30:00+05:30"),
+    actualOutAt: null,
+    actualInAt: null,
+    outAt: null,
+    returnedAt: null,
+    createdAt: ist("2026-01-15T09:00:00+05:30"),
+    ...overrides,
+  };
+}
+
+describe("getStudentStats", () => {
+  it("returns zeroed totals and empty-length series for no passes", () => {
+    const stats = getStudentStats({ passes: [], now: NOW, graceMs: GRACE_MS });
+
+    expect(stats.totals).toEqual({ allTime: 0, thisWeek: 0, thisMonth: 0, lateReturns: 0 });
+    expect(stats.weeklySeries).toHaveLength(7);
+    expect(stats.monthlySeries).toHaveLength(30);
+    expect(stats.weeklySeries.every((d) => d.count === 0)).toBe(true);
+    expect(stats.timeline).toEqual([]);
+  });
+
+  it("counts rolling 7/30-day IST windows and daily series by created date", () => {
+    const today = makePass({ passNumber: "GP-2601-0006" });
+    const onTimeReturned = makePass({
+      _id: "pass-5",
+      passNumber: "GP-2601-0005",
+      status: "RETURNED",
+      expectedReturnAt: ist("2026-01-12T10:00:00+05:30"),
+      outAt: ist("2026-01-12T09:00:00+05:30"),
+      returnedAt: ist("2026-01-12T10:29:00+05:30"),
+      createdAt: ist("2026-01-12T09:00:00+05:30"),
+    });
+    const lateReturned = makePass({
+      _id: "pass-4",
+      passNumber: "GP-2601-0004",
+      status: "RETURNED",
+      expectedReturnAt: ist("2026-01-10T10:00:00+05:30"),
+      outAt: ist("2026-01-10T09:00:00+05:30"),
+      returnedAt: ist("2026-01-10T10:31:00+05:30"),
+      createdAt: ist("2026-01-10T09:00:00+05:30"),
+    });
+    const weekBoundary = makePass({
+      _id: "pass-3",
+      passNumber: "GP-2601-0003",
+      createdAt: ist("2026-01-09T00:00:00+05:30"),
+    });
+    const beforeWeek = makePass({
+      _id: "pass-2",
+      passNumber: "GP-2601-0002",
+      createdAt: ist("2026-01-08T23:00:00+05:30"),
+    });
+    const old = makePass({
+      _id: "pass-1",
+      passNumber: "GP-2601-0001",
+      createdAt: ist("2025-12-01T09:00:00+05:30"),
+    });
+
+    const passes = [today, onTimeReturned, lateReturned, weekBoundary, beforeWeek, old];
+    const stats = getStudentStats({ passes, now: NOW, graceMs: GRACE_MS });
+
+    expect(stats.totals).toEqual({ allTime: 6, thisWeek: 4, thisMonth: 5, lateReturns: 1 });
+
+    expect(stats.weeklySeries[0]).toEqual({ date: "2026-01-09", count: 1 });
+    expect(stats.weeklySeries.at(-1)).toEqual({ date: "2026-01-15", count: 1 });
+    expect(stats.weeklySeries.find((d) => d.date === "2026-01-10")?.count).toBe(1);
+    expect(stats.weeklySeries.find((d) => d.date === "2026-01-08")).toBeUndefined();
+
+    expect(stats.monthlySeries[0].date).toBe("2025-12-17");
+    expect(stats.monthlySeries.at(-1).date).toBe("2026-01-15");
+    expect(stats.monthlySeries.reduce((sum, d) => sum + d.count, 0)).toBe(5);
+  });
+
+  it("treats exactly expected+grace as not late and 1ms past as late", () => {
+    const expectedReturnAt = ist("2026-01-10T10:00:00+05:30");
+    const base = {
+      status: "RETURNED",
+      expectedReturnAt,
+      actualInAt: new Date(expectedReturnAt.getTime() + GRACE_MS),
+      createdAt: ist("2026-01-10T09:00:00+05:30"),
+    };
+
+    const onBoundary = getStudentStats({ passes: [makePass(base)], now: NOW, graceMs: GRACE_MS });
+    expect(onBoundary.totals.lateReturns).toBe(0);
+
+    const justLate = getStudentStats({
+      passes: [
+        makePass({
+          ...base,
+          actualInAt: new Date(expectedReturnAt.getTime() + GRACE_MS + 1),
+        }),
+      ],
+      now: NOW,
+      graceMs: GRACE_MS,
+    });
+    expect(justLate.totals.lateReturns).toBe(1);
+  });
+
+  it("builds timeline entries with planned/actual times, falling back actualInAt to returnedAt", () => {
+    const returned = makePass({
+      passNumber: "GP-2601-0007",
+      status: "RETURNED",
+      outAt: ist("2026-01-12T09:00:00+05:30"),
+      returnedAt: ist("2026-01-12T10:29:00+05:30"),
+    });
+
+    const stats = getStudentStats({ passes: [returned], now: NOW, graceMs: GRACE_MS });
+    const [entry] = stats.timeline;
+
+    expect(entry).toMatchObject({
+      id: "pass-1",
+      passNumber: "GP-2601-0007",
+      status: "RETURNED",
+      purpose: "Home visit",
+    });
+    expect(entry.actualOutAt.getTime()).toBe(ist("2026-01-12T09:00:00+05:30").getTime());
+    expect(entry.actualInAt.getTime()).toBe(ist("2026-01-12T10:29:00+05:30").getTime());
+    expect(entry.plannedInAt.getTime()).toBe(ist("2026-01-15T18:00:00+05:30").getTime());
+  });
+});

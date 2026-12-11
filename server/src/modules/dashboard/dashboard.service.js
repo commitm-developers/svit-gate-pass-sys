@@ -1,0 +1,133 @@
+import { env } from "../../config/env.js";
+import { GatePass } from "../gate-passes/gatePass.model.js";
+import { PASS_STATUSES } from "../../constants/passStatus.js";
+
+const IST_TIME_ZONE = "Asia/Kolkata";
+const WEEK_DAYS = 7;
+const MONTH_DAYS = 30;
+export const TIMELINE_LIMIT = 20;
+
+// Day buckets are IST calendar days (students are in India), while
+// pass timestamps are stored in UTC. dateStyle en-CA renders YYYY-MM-DD.
+function istDateKey(date) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: IST_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+function addDaysToDateKey(dateKey, days) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + days));
+  const y = shifted.getUTCFullYear();
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(shifted.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function istDayStartInstant(dateKey) {
+  // India has no DST, so +05:30 is fixed year-round.
+  return new Date(`${dateKey}T00:00:00+05:30`);
+}
+
+function buildDailySeries(passes, endDateKey, dayCount) {
+  const startDateKey = addDaysToDateKey(endDateKey, -(dayCount - 1));
+  const countsByDate = new Map();
+
+  for (const pass of passes) {
+    if (!pass.createdAt) continue;
+    const key = istDateKey(new Date(pass.createdAt));
+    countsByDate.set(key, (countsByDate.get(key) || 0) + 1);
+  }
+
+  return Array.from({ length: dayCount }, (_, index) => {
+    const date = addDaysToDateKey(startDateKey, index);
+    return { date, count: countsByDate.get(date) || 0 };
+  });
+}
+
+function getActualInAt(pass) {
+  // actualInAt lands with SCAN-BE-03; until then the state-machine
+  // returnedAt stamp is the actual entry moment.
+  return pass.actualInAt || pass.returnedAt || null;
+}
+
+function isLateReturn(pass, graceMs) {
+  if (pass.status !== PASS_STATUSES.RETURNED || !pass.expectedReturnAt) {
+    return false;
+  }
+
+  const actualInAt = getActualInAt(pass);
+  if (!actualInAt) return false;
+
+  return new Date(actualInAt).getTime() > new Date(pass.expectedReturnAt).getTime() + graceMs;
+}
+
+function toTimelineEntry(pass) {
+  return {
+    id: String(pass._id || pass.id),
+    passNumber: pass.passNumber || "",
+    status: pass.status,
+    purpose: pass.purpose || "",
+    plannedOutAt: pass.validFrom || null,
+    plannedInAt: pass.expectedReturnAt || null,
+    actualOutAt: pass.actualOutAt || pass.outAt || null,
+    actualInAt: getActualInAt(pass),
+    validTo: pass.validTo || null,
+  };
+}
+
+// Pure aggregation over one student's passes (newest first). Windows
+// are rolling IST-day windows ending today: week = last 7 days,
+// month = last 30 days, both aligned with the daily series below.
+export function getStudentStats({
+  passes = [],
+  now = new Date(),
+  graceMs = env.passOverdueGraceMs,
+}) {
+  const todayKey = istDateKey(now);
+  const weekStartKey = addDaysToDateKey(todayKey, -(WEEK_DAYS - 1));
+  const monthStartKey = addDaysToDateKey(todayKey, -(MONTH_DAYS - 1));
+  const weekStart = istDayStartInstant(weekStartKey);
+  const monthStart = istDayStartInstant(monthStartKey);
+
+  let thisWeek = 0;
+  let thisMonth = 0;
+  let lateReturns = 0;
+
+  for (const pass of passes) {
+    const createdAt = pass.createdAt ? new Date(pass.createdAt) : null;
+    if (createdAt) {
+      if (createdAt >= weekStart) thisWeek += 1;
+      if (createdAt >= monthStart) thisMonth += 1;
+    }
+    if (isLateReturn(pass, graceMs)) {
+      lateReturns += 1;
+    }
+  }
+
+  return {
+    totals: {
+      allTime: passes.length,
+      thisWeek,
+      thisMonth,
+      lateReturns,
+    },
+    weeklySeries: buildDailySeries(passes, todayKey, WEEK_DAYS),
+    monthlySeries: buildDailySeries(passes, todayKey, MONTH_DAYS),
+    timeline: passes.slice(0, TIMELINE_LIMIT).map(toTimelineEntry),
+  };
+}
+
+export async function getStudentStatsForUser(userId, { now = new Date() } = {}) {
+  const passes = await GatePass.find({ student: userId })
+    .select(
+      "passNumber status purpose validFrom expectedReturnAt validTo actualOutAt actualInAt outAt returnedAt createdAt",
+    )
+    .sort({ createdAt: -1 })
+    .lean();
+
+  return getStudentStats({ passes, now });
+}
