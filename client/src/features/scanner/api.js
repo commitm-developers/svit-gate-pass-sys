@@ -7,6 +7,16 @@ export async function verifyPass(code) {
   return data.data;
 }
 
+export async function confirmExit(code) {
+  const { data } = await api.post("/gate-passes/verify/exit", { code });
+  return data.data;
+}
+
+export async function confirmEntry(code) {
+  const { data } = await api.post("/gate-passes/verify/entry", { code });
+  return data.data;
+}
+
 export async function searchStudent(query) {
   const { data } = await api.get("/students/search", { params: { query } });
   return data.data;
