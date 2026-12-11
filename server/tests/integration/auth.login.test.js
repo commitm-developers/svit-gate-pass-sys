@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from "vitest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
@@ -8,6 +8,7 @@ import { connectDatabase, disconnectDatabase } from "../../src/config/database.j
 import { env } from "../../src/config/env.js";
 import { ROLES } from "../../src/constants/roles.js";
 import { AUTH_COOKIE_NAME, BCRYPT_SALT_ROUNDS } from "../../src/modules/auth/auth.service.js";
+import { loginRateLimiter } from "../../src/modules/auth/auth.rateLimit.js";
 import { User } from "../../src/modules/auth/user.model.js";
 
 describe("POST /api/v1/auth/login", () => {
@@ -18,6 +19,10 @@ describe("POST /api/v1/auth/login", () => {
     await connectDatabase(mongoServer.getUri());
     await User.syncIndexes();
   }, 60_000);
+
+  beforeEach(() => {
+    loginRateLimiter.reset();
+  });
 
   afterEach(async () => {
     await User.deleteMany({});

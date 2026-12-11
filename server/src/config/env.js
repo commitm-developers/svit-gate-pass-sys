@@ -19,6 +19,18 @@ const schema = z.object({
   ADMIN_EMAIL: z.string().optional(),
   ADMIN_PASSWORD: z.string().optional(),
   ADMIN_NAME: z.string().optional(),
+  AUTH_LOGIN_RATE_LIMIT_WINDOW_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(15 * 60 * 1000),
+  AUTH_LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  AUTH_REGISTER_RATE_LIMIT_WINDOW_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(60 * 60 * 1000),
+  AUTH_REGISTER_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
 });
 
 // Every variable the app reads. A test checks that .env.example lists all of them.
@@ -73,5 +85,11 @@ export const env = Object.freeze({
     email: data.ADMIN_EMAIL || "",
     password: data.ADMIN_PASSWORD || "",
     name: data.ADMIN_NAME || "",
+  }),
+  authRateLimit: Object.freeze({
+    loginWindowMs: data.AUTH_LOGIN_RATE_LIMIT_WINDOW_MS,
+    loginMax: data.AUTH_LOGIN_RATE_LIMIT_MAX,
+    registerWindowMs: data.AUTH_REGISTER_RATE_LIMIT_WINDOW_MS,
+    registerMax: data.AUTH_REGISTER_RATE_LIMIT_MAX,
   }),
 });

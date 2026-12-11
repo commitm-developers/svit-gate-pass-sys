@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from "vitest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import bcrypt from "bcrypt";
 import request from "supertest";
 import app from "../../src/app.js";
 import { connectDatabase, disconnectDatabase } from "../../src/config/database.js";
 import { User } from "../../src/modules/auth/user.model.js";
+import { registerRateLimiter } from "../../src/modules/auth/auth.rateLimit.js";
 import { ROLES } from "../../src/constants/roles.js";
 
 describe("POST /api/v1/auth/register", () => {
@@ -15,6 +16,10 @@ describe("POST /api/v1/auth/register", () => {
     await connectDatabase(mongoServer.getUri());
     await User.syncIndexes();
   }, 180_000);
+
+  beforeEach(() => {
+    registerRateLimiter.reset();
+  });
 
   afterEach(async () => {
     await User.deleteMany({});

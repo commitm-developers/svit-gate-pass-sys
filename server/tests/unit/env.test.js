@@ -15,6 +15,25 @@ describe("parseEnv", () => {
     expect(result.data.PORT).toBe(5000);
     expect(result.data.NODE_ENV).toBe("development");
     expect(result.data.CLIENT_URL).toBe("http://localhost:5173");
+    expect(result.data.AUTH_LOGIN_RATE_LIMIT_WINDOW_MS).toBe(900_000);
+    expect(result.data.AUTH_LOGIN_RATE_LIMIT_MAX).toBe(10);
+    expect(result.data.AUTH_REGISTER_RATE_LIMIT_WINDOW_MS).toBe(3_600_000);
+    expect(result.data.AUTH_REGISTER_RATE_LIMIT_MAX).toBe(5);
+  });
+
+  it("parses custom auth rate-limit configuration values", () => {
+    const result = parseEnv({
+      ...valid,
+      AUTH_LOGIN_RATE_LIMIT_WINDOW_MS: "60000",
+      AUTH_LOGIN_RATE_LIMIT_MAX: "20",
+      AUTH_REGISTER_RATE_LIMIT_WINDOW_MS: "120000",
+      AUTH_REGISTER_RATE_LIMIT_MAX: "3",
+    });
+    expect(result.ok).toBe(true);
+    expect(result.data.AUTH_LOGIN_RATE_LIMIT_WINDOW_MS).toBe(60_000);
+    expect(result.data.AUTH_LOGIN_RATE_LIMIT_MAX).toBe(20);
+    expect(result.data.AUTH_REGISTER_RATE_LIMIT_WINDOW_MS).toBe(120_000);
+    expect(result.data.AUTH_REGISTER_RATE_LIMIT_MAX).toBe(3);
   });
 
   it("converts PORT to a number", () => {
