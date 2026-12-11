@@ -3,9 +3,11 @@ import { env } from "../../config/env.js";
 import { ERROR_CODES } from "../../constants/errorCodes.js";
 import { PASS_STATUSES } from "../../constants/passStatus.js";
 import { AppError } from "../../utils/AppError.js";
+import { logger } from "../../utils/logger.js";
 import { User } from "../auth/user.model.js";
 import { StudentProfile } from "../students/studentProfile.model.js";
 import { GatePass } from "./gatePass.model.js";
+import { ScanLog } from "./scanLog.model.js";
 import { transitionPassStatusAtomically } from "./passStateMachine.service.js";
 import { verifyQrToken } from "./qr.service.js";
 
@@ -28,64 +30,152 @@ function invalidQrError() {
   return new AppError(401, ERROR_CODES.QR_INVALID, "Invalid QR code");
 }
 
-export async function verifyPassForScan({ code }) {
-  // Signature + validity window (throws QR_INVALID / QR_EXPIRED /
-  // QR_NOT_YET_VALID with 401s from the QR service).
-  const verified = verifyQrToken(code);
-
-  if (!mongoose.Types.ObjectId.isValid(verified.passId)) {
-    throw invalidQrError();
+// Scan logging (SCAN-BE-04): recordScanLog never throws into the scan
+// flow — a logging failure must not block a guard at the gate.
+async function recordScanLog({
+  passId = null,
+  actorId,
+  action,
+  result,
+  reason = "",
+  passStatus = "",
+  ipAddress = null,
+}) {
+  if (!actorId) return;
+  try {
+    await ScanLog.create({
+      pass: passId || null,
+      actor: actorId,
+      action,
+      result,
+      reason,
+      passStatus,
+      ipAddress: ipAddress || "",
+    });
+  } catch (error) {
+    logger.error({ err: error, action, result }, "failed to record scan log");
   }
+}
 
-  const pass = await GatePass.findById(verified.passId);
-  if (!pass) {
-    throw new AppError(404, ERROR_CODES.NOT_FOUND, "Gate pass not found");
-  }
+function withScanContext(error, passId, passStatus) {
+  error.passId = passId;
+  error.passStatus = passStatus;
+  return error;
+}
 
-  if (pass.status === PASS_STATUSES.RETURNED) {
-    throw new AppError(409, ERROR_CODES.PASS_ALREADY_USED, "This gate pass has already been used");
-  }
-  if (pass.status === PASS_STATUSES.EXPIRED) {
-    throw new AppError(409, ERROR_CODES.PASS_EXPIRED, "This gate pass has expired");
-  }
-  if (pass.status === PASS_STATUSES.CANCELLED) {
-    throw new AppError(409, ERROR_CODES.PASS_CANCELLED, "This gate pass has been cancelled");
-  }
+export async function verifyPassForScan({
+  code,
+  guardId = null,
+  ipAddress = null,
+  logAction = "verify",
+}) {
+  let passIdForLog = null;
+  let passStatusForLog = "";
+  try {
+    // Signature + validity window (throws QR_INVALID / QR_EXPIRED /
+    // QR_NOT_YET_VALID with 401s from the QR service).
+    const verified = verifyQrToken(code);
 
-  const [studentUser, profile] = await Promise.all([
-    User.findById(pass.student),
-    StudentProfile.findOne({ user: pass.student }).lean(),
-  ]);
-  if (!studentUser) {
-    throw new AppError(404, ERROR_CODES.NOT_FOUND, "Student for this gate pass was not found");
+    if (!mongoose.Types.ObjectId.isValid(verified.passId)) {
+      throw invalidQrError();
+    }
+
+    const pass = await GatePass.findById(verified.passId);
+    if (!pass) {
+      throw withScanContext(
+        new AppError(404, ERROR_CODES.NOT_FOUND, "Gate pass not found"),
+        verified.passId,
+        "",
+      );
+    }
+
+    if (pass.status === PASS_STATUSES.RETURNED) {
+      throw withScanContext(
+        new AppError(409, ERROR_CODES.PASS_ALREADY_USED, "This gate pass has already been used"),
+        String(pass._id),
+        pass.status,
+      );
+    }
+    if (pass.status === PASS_STATUSES.EXPIRED) {
+      throw withScanContext(
+        new AppError(409, ERROR_CODES.PASS_EXPIRED, "This gate pass has expired"),
+        String(pass._id),
+        pass.status,
+      );
+    }
+    if (pass.status === PASS_STATUSES.CANCELLED) {
+      throw withScanContext(
+        new AppError(409, ERROR_CODES.PASS_CANCELLED, "This gate pass has been cancelled"),
+        String(pass._id),
+        pass.status,
+      );
+    }
+
+    const [studentUser, profile] = await Promise.all([
+      User.findById(pass.student),
+      StudentProfile.findOne({ user: pass.student }).lean(),
+    ]);
+    if (!studentUser) {
+      throw withScanContext(
+        new AppError(404, ERROR_CODES.NOT_FOUND, "Student for this gate pass was not found"),
+        String(pass._id),
+        pass.status,
+      );
+    }
+
+    const studentDoc = studentUser.toJSON();
+
+    passIdForLog = String(pass._id);
+    passStatusForLog = pass.status;
+    if (logAction && guardId) {
+      await recordScanLog({
+        passId: passIdForLog,
+        actorId: guardId,
+        action: logAction,
+        result: "success",
+        passStatus: passStatusForLog,
+        ipAddress,
+      });
+    }
+
+    return {
+      pass: pass.toJSON(),
+      student: {
+        id: studentDoc.id,
+        studentId: studentDoc.id,
+        name: studentDoc.name || "",
+        email: studentDoc.email || "",
+        username: studentDoc.username || "",
+        photoUrl: profile?.livePhoto?.url || "",
+        roomNo: profile?.roomNumber || "",
+        hostelName: profile?.hostelBlock || "",
+        enrollmentNo: profile?.enrollmentNumber || "",
+        branch: profile?.department || "",
+      },
+      // Flat mirrors of the pass fields for the current scanner card
+      // (SCAN-FE-02 will consume the nested pass/student objects).
+      // ASSUMPTION: the current GatePass model has a single `purpose`
+      // text, so destination and reason both map from it until the
+      // create-pass contract splits them.
+      status: pass.status,
+      reason: pass.purpose || "",
+      destination: pass.purpose || "",
+      allowedAction: ALLOWED_ACTION_BY_STATUS[pass.status],
+    };
+  } catch (error) {
+    if (logAction && guardId) {
+      await recordScanLog({
+        passId: error.passId || passIdForLog || null,
+        actorId: guardId,
+        action: logAction,
+        result: "rejected",
+        reason: error.code || ERROR_CODES.INTERNAL_ERROR,
+        passStatus: error.passStatus || passStatusForLog || "",
+        ipAddress,
+      });
+    }
+    throw error;
   }
-
-  const studentDoc = studentUser.toJSON();
-
-  return {
-    pass: pass.toJSON(),
-    student: {
-      id: studentDoc.id,
-      studentId: studentDoc.id,
-      name: studentDoc.name || "",
-      email: studentDoc.email || "",
-      username: studentDoc.username || "",
-      photoUrl: profile?.livePhoto?.url || "",
-      roomNo: profile?.roomNumber || "",
-      hostelName: profile?.hostelBlock || "",
-      enrollmentNo: profile?.enrollmentNumber || "",
-      branch: profile?.department || "",
-    },
-    // Flat mirrors of the pass fields for the current scanner card
-    // (SCAN-FE-02 will consume the nested pass/student objects).
-    // ASSUMPTION: the current GatePass model has a single `purpose`
-    // text, so destination and reason both map from it until the
-    // create-pass contract splits them.
-    status: pass.status,
-    reason: pass.purpose || "",
-    destination: pass.purpose || "",
-    allowedAction: ALLOWED_ACTION_BY_STATUS[pass.status],
-  };
 }
 
 // Confirm exit (SCAN-BE-02): re-verify the token, then move the pass
@@ -93,43 +183,69 @@ export async function verifyPassForScan({ code }) {
 // actualOutAt and the confirming guard. A second call — sequential or
 // concurrent — is rejected PASS_ALREADY_USED: sequentially via the
 // allowedAction check, concurrently via the atomic status filter.
-export async function confirmExitForScan({ code, guardId }) {
-  const card = await verifyPassForScan({ code });
-
-  if (card.allowedAction !== "exit") {
-    throw new AppError(
-      409,
-      ERROR_CODES.PASS_ALREADY_USED,
-      "This gate pass has already been used to exit campus",
-    );
-  }
-
-  const now = new Date();
-  let updated;
+export async function confirmExitForScan({ code, guardId, ipAddress = null }) {
+  let passIdForLog = null;
+  let passStatusForLog = "";
   try {
-    updated = await transitionPassStatusAtomically(
-      card.pass.id,
-      PASS_STATUSES.GENERATED,
-      PASS_STATUSES.OUT,
-      { now, extraFields: { actualOutAt: now, exitedBy: guardId } },
-    );
-  } catch (error) {
-    if (error?.code === ERROR_CODES.INVALID_STATUS_TRANSITION) {
+    const card = await verifyPassForScan({ code, logAction: null });
+    passIdForLog = card.pass.id;
+    passStatusForLog = card.status;
+
+    if (card.allowedAction !== "exit") {
       throw new AppError(
         409,
         ERROR_CODES.PASS_ALREADY_USED,
         "This gate pass has already been used to exit campus",
       );
     }
+
+    const now = new Date();
+    let updated;
+    try {
+      updated = await transitionPassStatusAtomically(
+        card.pass.id,
+        PASS_STATUSES.GENERATED,
+        PASS_STATUSES.OUT,
+        { now, extraFields: { actualOutAt: now, exitedBy: guardId } },
+      );
+    } catch (error) {
+      if (error?.code === ERROR_CODES.INVALID_STATUS_TRANSITION) {
+        throw new AppError(
+          409,
+          ERROR_CODES.PASS_ALREADY_USED,
+          "This gate pass has already been used to exit campus",
+        );
+      }
+      throw error;
+    }
+
+    await recordScanLog({
+      passId: updated.id,
+      actorId: guardId,
+      action: "exit",
+      result: "success",
+      passStatus: updated.status,
+      ipAddress,
+    });
+
+    return {
+      ...card,
+      pass: updated.toJSON(),
+      status: updated.status,
+      allowedAction: "entry",
+    };
+  } catch (error) {
+    await recordScanLog({
+      passId: error.passId || passIdForLog || null,
+      actorId: guardId,
+      action: "exit",
+      result: "rejected",
+      reason: error.code || ERROR_CODES.INTERNAL_ERROR,
+      passStatus: error.passStatus || passStatusForLog || "",
+      ipAddress,
+    });
     throw error;
   }
-
-  return {
-    ...card,
-    pass: updated.toJSON(),
-    status: updated.status,
-    allowedAction: "entry",
-  };
 }
 
 // Confirm entry (SCAN-BE-03): re-verify the token, then move the pass
@@ -139,60 +255,92 @@ export async function confirmExitForScan({ code, guardId }) {
 // by verify as PASS_ALREADY_USED. If the status flips between verify
 // and confirm (e.g. the cron flags OVERDUE at the deadline), one
 // retry re-reads the status and confirms against the fresh one.
-export async function confirmEntryForScan({ code, guardId, now = new Date() }) {
-  const card = await verifyPassForScan({ code });
+export async function confirmEntryForScan({ code, guardId, now = new Date(), ipAddress = null }) {
+  let passIdForLog = null;
+  let passStatusForLog = "";
+  try {
+    const card = await verifyPassForScan({ code, logAction: null });
+    passIdForLog = card.pass.id;
+    passStatusForLog = card.status;
 
-  if (card.allowedAction !== "entry") {
-    throw new AppError(409, ERROR_CODES.INVALID_STATUS_TRANSITION, "Gate pass has not exited yet");
-  }
-
-  const expectedReturnAt = card.pass.expectedReturnAt ? new Date(card.pass.expectedReturnAt) : null;
-  const isLate =
-    expectedReturnAt !== null &&
-    now.getTime() > expectedReturnAt.getTime() + env.passOverdueGraceMs;
-
-  let expectedStatus = card.status;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      const updated = await transitionPassStatusAtomically(
-        card.pass.id,
-        expectedStatus,
-        PASS_STATUSES.RETURNED,
-        { now, extraFields: { actualInAt: now, enteredBy: guardId, isLate } },
+    if (card.allowedAction !== "entry") {
+      throw new AppError(
+        409,
+        ERROR_CODES.INVALID_STATUS_TRANSITION,
+        "Gate pass has not exited yet",
       );
-      return {
-        ...card,
-        pass: updated.toJSON(),
-        status: updated.status,
-        allowedAction: null,
-        isLate: updated.isLate,
-      };
-    } catch (error) {
-      if (error?.code !== ERROR_CODES.INVALID_STATUS_TRANSITION || attempt === 1) {
-        throw error;
-      }
-
-      const current = await GatePass.findById(card.pass.id).select("status").lean();
-      if (!current) {
-        throw new AppError(404, ERROR_CODES.NOT_FOUND, "Gate pass not found");
-      }
-      if (current.status === PASS_STATUSES.RETURNED) {
-        throw new AppError(
-          409,
-          ERROR_CODES.PASS_ALREADY_USED,
-          "This gate pass has already been used",
-        );
-      }
-      if (current.status === PASS_STATUSES.EXPIRED) {
-        throw new AppError(409, ERROR_CODES.PASS_EXPIRED, "This gate pass has expired");
-      }
-      if (current.status === PASS_STATUSES.CANCELLED) {
-        throw new AppError(409, ERROR_CODES.PASS_CANCELLED, "This gate pass has been cancelled");
-      }
-      expectedStatus = current.status;
     }
-  }
 
-  // Unreachable: the second attempt either returns or throws above.
-  throw new AppError(409, ERROR_CODES.INVALID_STATUS_TRANSITION, "Gate pass status changed");
+    const expectedReturnAt = card.pass.expectedReturnAt
+      ? new Date(card.pass.expectedReturnAt)
+      : null;
+    const isLate =
+      expectedReturnAt !== null &&
+      now.getTime() > expectedReturnAt.getTime() + env.passOverdueGraceMs;
+
+    let expectedStatus = card.status;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const updated = await transitionPassStatusAtomically(
+          card.pass.id,
+          expectedStatus,
+          PASS_STATUSES.RETURNED,
+          { now, extraFields: { actualInAt: now, enteredBy: guardId, isLate } },
+        );
+        await recordScanLog({
+          passId: updated.id,
+          actorId: guardId,
+          action: "entry",
+          result: "success",
+          passStatus: updated.status,
+          ipAddress,
+        });
+
+        return {
+          ...card,
+          pass: updated.toJSON(),
+          status: updated.status,
+          allowedAction: null,
+          isLate: updated.isLate,
+        };
+      } catch (error) {
+        if (error?.code !== ERROR_CODES.INVALID_STATUS_TRANSITION || attempt === 1) {
+          throw error;
+        }
+
+        const current = await GatePass.findById(card.pass.id).select("status").lean();
+        if (!current) {
+          throw new AppError(404, ERROR_CODES.NOT_FOUND, "Gate pass not found");
+        }
+        if (current.status === PASS_STATUSES.RETURNED) {
+          throw new AppError(
+            409,
+            ERROR_CODES.PASS_ALREADY_USED,
+            "This gate pass has already been used",
+          );
+        }
+        if (current.status === PASS_STATUSES.EXPIRED) {
+          throw new AppError(409, ERROR_CODES.PASS_EXPIRED, "This gate pass has expired");
+        }
+        if (current.status === PASS_STATUSES.CANCELLED) {
+          throw new AppError(409, ERROR_CODES.PASS_CANCELLED, "This gate pass has been cancelled");
+        }
+        expectedStatus = current.status;
+      }
+    }
+
+    // Unreachable: the second attempt either returns or throws above.
+    throw new AppError(409, ERROR_CODES.INVALID_STATUS_TRANSITION, "Gate pass status changed");
+  } catch (error) {
+    await recordScanLog({
+      passId: error.passId || passIdForLog || null,
+      actorId: guardId,
+      action: "entry",
+      result: "rejected",
+      reason: error.code || ERROR_CODES.INTERNAL_ERROR,
+      passStatus: error.passStatus || passStatusForLog || "",
+      ipAddress,
+    });
+    throw error;
+  }
 }
