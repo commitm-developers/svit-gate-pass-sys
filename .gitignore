@@ -12,6 +12,9 @@
 .env.*
 !.env.example
 
+# Agent files
+.agent/
+scripts/agent/agent.env
 # Logs and runtime files
 *.log
 npm-debug.log*
