@@ -2,24 +2,27 @@ import { useState } from "react";
 import Button from "../../../components/ui/Button.jsx";
 import Input from "../../../components/ui/Input.jsx";
 
-export default function ManualSearch({ onSearch }) {
+export default function ManualSearch({ onSearch, isSearching = false }) {
   const [query, setQuery] = useState("");
+
+  function submit(event) {
+    event.preventDefault();
+    const trimmed = query.trim();
+    if (!trimmed) return;
+    onSearch?.(trimmed);
+  }
+
   return (
-    <form
-      className="inline-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSearch?.(query);
-      }}
-    >
+    <form className="form-stack card" onSubmit={submit}>
       <Input
-        aria-label="Search students"
-        placeholder="Search by name or student ID"
+        label="Pass number or student username"
+        required
         value={query}
         onChange={(event) => setQuery(event.target.value)}
+        placeholder="e.g. GP-2612-0001 or student username"
       />
-      <Button type="submit" variant="secondary">
-        Search
+      <Button type="submit" variant="secondary" disabled={isSearching}>
+        {isSearching ? "Searching..." : "Search"}
       </Button>
     </form>
   );
