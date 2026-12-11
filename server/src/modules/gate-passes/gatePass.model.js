@@ -52,6 +52,13 @@ const gatePassSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // When the student is expected back ("in-time" for the scan flow).
+    // Set at pass creation (GP-BE-02); the expiry cron flags OUT passes
+    // OVERDUE once this time plus the grace period has passed (GP-BE-05).
+    expectedReturnAt: {
+      type: Date,
+      default: null,
+    },
     // Lifecycle timestamps, stamped by the state machine on transition.
     outAt: {
       type: Date,
@@ -84,5 +91,9 @@ const gatePassSchema = new mongoose.Schema(
 // Supports the future "one active pass per student" rule (GP-BE-02)
 // and per-student history/dashboard queries.
 gatePassSchema.index({ student: 1, status: 1 });
+
+// Supports the pass expiry cron's per-status deadline scans (GP-BE-05).
+gatePassSchema.index({ status: 1, validTo: 1 });
+gatePassSchema.index({ status: 1, expectedReturnAt: 1 });
 
 export const GatePass = mongoose.models.GatePass ?? mongoose.model("GatePass", gatePassSchema);
