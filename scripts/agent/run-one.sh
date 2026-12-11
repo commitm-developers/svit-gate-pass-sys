@@ -30,11 +30,17 @@ fail() {
 # ---------- preflight ----------
 command -v gh >/dev/null && command -v node >/dev/null || { echo "gh and node are required" >&2; exit 1; }
 gh auth status >/dev/null 2>&1 || { echo "Run: gh auth login" >&2; exit 1; }
+LABELS_PRESENT="$(gh label list --limit 200 --json name --jq '.[].name' 2>/dev/null)" || { echo "Could not list GitHub labels (check gh auth)." >&2; exit 1; }
+for label in in-progress agent-failed agent-authored needs-human-review agent-skip; do
+  printf '%s\n' "$LABELS_PRESENT" | grep -qx "$label" || { echo "Missing GitHub label '$label'. Run once: bash scripts/agent/create-agent-labels.sh" >&2; exit 1; }
+done
 [ -z "$(git status --porcelain)" ] || { echo "Working tree is not clean. Commit or stash first." >&2; exit 1; }
 
 # ---------- re-check eligibility (someone may have started it meanwhile) ----------
 git fetch origin --prune >/dev/null 2>&1
-node scripts/agent/pick-issue.mjs --issue "$N" ${INCLUDE_SECURITY:+--include-security} >/dev/null \
+SEC_ARG=()
+[ "${INCLUDE_SECURITY:-}" = "1" ] && SEC_ARG=(--include-security)
+node scripts/agent/pick-issue.mjs --issue "$N" "${SEC_ARG[@]}" >/dev/null \
   || { echo "Issue #$N is no longer eligible (claimed, has a PR/branch, or blocked)." >&2; exit 1; }
 
 TITLE="$(gh issue view "$N" --json title --jq .title)"
@@ -68,14 +74,14 @@ git fetch origin develop >/dev/null 2>&1
 CHANGED="$(git diff --name-only origin/develop...HEAD)"
 [ -n "$CHANGED" ] || fail "agent made no changes"
 
-if printf '%s\n' "$CHANGED" | grep -Eq '^(\.github/|\.husky/|scripts/agent/|CLAUDE\.md$|AGENTS\.md$)|(^|/)\.env($|\.(local|production|development|test)$)'; then
+if printf '%s\n' "$CHANGED" | grep -Eq '^(\.github/|\.husky/|scripts/agent/|CLAUDE\.md$|AGENTS\.md$|CODEOWNERS$)|(^|/)\.env($|\.(local|production|development|test)$)'; then
   fail "agent touched a protected path (.github, .husky, scripts/agent, AGENTS.md, CLAUDE.md or .env)"
 fi
 
 LINES="$(git diff --numstat origin/develop...HEAD -- . ':(exclude,glob)**/package-lock.json' | awk '{a+=$1+$2} END{print a+0}')"
 [ "$LINES" -le "$MAX_DIFF_LINES" ] || fail "diff is $LINES lines (limit $MAX_DIFF_LINES); issue should be split"
 
-if git diff -U0 origin/develop...HEAD -- '*.test.js' '*.test.jsx' | grep -Eq '^\+.*(\.only\(|\.skip\(|xit\(|xdescribe\()'; then
+if git diff -U0 origin/develop...HEAD -- '*.test.js' '*.test.jsx' | grep -Eq '^\+.*((it|test|describe)\.(only|skip)\(|(^|[^A-Za-z])xit\(|(^|[^A-Za-z])xdescribe\()'; then
   fail "tests were skipped or focused with .only/.skip"
 fi
 if git diff -U0 origin/develop...HEAD | grep -Eq '^\+.*(mongodb(\+srv)?://[^ "'"'"']+:[^ @"'"'"']+@|-----BEGIN [A-Z ]*PRIVATE KEY-----|AKIA[0-9A-Z]{16})'; then

@@ -1,6 +1,6 @@
 # Rules for AI agents in this repo
 
-Project: SVIT Gate Pass System (MERN). Sources of truth: the PRD in `docs/`, `CONTRIBUTING.md`, the GitHub issue.
+Project: SVIT Gate Pass System (MERN). Sources of truth: the GitHub issue (incl. its PRD requirement IDs), `CONTRIBUTING.md`, and the PRD document from the Lead (not tracked in this repo — ask for it if you need passages).
 
 ## Hard rules (never)
 

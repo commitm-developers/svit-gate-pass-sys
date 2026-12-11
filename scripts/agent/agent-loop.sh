@@ -9,7 +9,7 @@ ROOT="$(git rev-parse --show-toplevel)"; cd "$ROOT"
 MAX="${1:-1}"
 MAX_OPEN_PRS="${MAX_OPEN_PRS:-2}"
 EPIC_ARG=(); [ -n "${EPIC:-}" ] && EPIC_ARG=(--epic "$EPIC")
-SEC_ARG=();  [ -n "${INCLUDE_SECURITY:-}" ] && SEC_ARG=(--include-security)
+SEC_ARG=();  [ "${INCLUDE_SECURITY:-}" = "1" ] && SEC_ARG=(--include-security)
 
 for i in $(seq 1 "$MAX"); do
   echo "=== Run $i of $MAX ==="
@@ -24,6 +24,6 @@ for i in $(seq 1 "$MAX"); do
   NUM="$(printf '%s' "$PICK" | node -p 'JSON.parse(require("fs").readFileSync(0,"utf8")).issue.number')"
   echo "Picked: $(printf '%s' "$PICK" | node -p 'const j=JSON.parse(require("fs").readFileSync(0,"utf8")); j.issue.title')"
 
-  [ -n "${DRY_RUN:-}" ] && { echo "(dry run, stopping)"; break; }
+  [ "${DRY_RUN:-}" = "1" ] && { echo "(dry run, stopping)"; break; }
   bash scripts/agent/run-one.sh "$NUM" || { echo "Stopping: run failed."; break; }
 done

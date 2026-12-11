@@ -20,6 +20,14 @@ node scripts/agent/status.mjs --epic E1-auth  # one feature
 
 ## 3. Running the agent
 
+One-time prerequisites (per machine/repo): Git Bash or WSL on Windows (the scripts are bash; Bash >= 4.4 on macOS), `gh` authenticated (`gh auth login`), Node >= 22, dependencies installed (`npm run install:all`), and the agent labels:
+
+```bash
+bash scripts/agent/create-agent-labels.sh   # once per repo (the runner refuses to start without them)
+```
+
+Picker logic tests (no network needed): `node --test scripts/agent/lib.test.mjs`
+
 ```bash
 cp scripts/agent/agent.env.example scripts/agent/agent.env     # once, then edit
 DRY_RUN=1 EPIC=E1-auth bash scripts/agent/agent-loop.sh        # see which issue would be picked
