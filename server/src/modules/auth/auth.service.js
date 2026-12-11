@@ -9,6 +9,10 @@ import { User } from "./user.model.js";
 export const BCRYPT_SALT_ROUNDS = 10;
 export const AUTH_COOKIE_NAME = "token";
 
+// Hash of a throwaway string, used only to spend the same bcrypt
+// time when a login identifier does not exist (timing equalization).
+const DUMMY_PASSWORD_HASH = "$2b$10$J6Eabkv8svwWWKjTIRyPWOfwvMA0XJUnZO81OO3TTrWv5Cz/BJKYe";
+
 const DURATION_MULTIPLIERS_MS = Object.freeze({
   s: 1000,
   m: 60 * 1000,
@@ -81,12 +85,11 @@ export async function loginUser({ identifier, password }) {
     $or: [{ email: identifier }, { username: identifier }],
   }).select("+passwordHash");
 
-  if (!user) {
-    throw new AppError(401, ERROR_CODES.UNAUTHORIZED, "Invalid credentials");
-  }
-
-  const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
-  if (!isPasswordValid) {
+  // Always run a bcrypt compare (against a dummy hash when the
+  // identifier is unknown) so responses do not reveal whether an
+  // account exists through timing.
+  const isPasswordValid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
+  if (!user || !isPasswordValid) {
     throw new AppError(401, ERROR_CODES.UNAUTHORIZED, "Invalid credentials");
   }
 
