@@ -2,12 +2,14 @@ import { Router } from "express";
 import adminRoutes from "./admin/admin.routes.js";
 import authRoutes from "./auth/auth.routes.js";
 import healthRoutes from "./health/health.routes.js";
+import studentRoutes from "./students/student.routes.js";
 
 const router = Router();
 
 router.use("/health", healthRoutes);
 router.use("/auth", authRoutes);
 router.use("/admin", adminRoutes);
+router.use("/profile", studentRoutes);
 // Later: router.use("/gate-passes", gatePassRoutes); ...
 
 export default router;
