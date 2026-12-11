@@ -1,6 +1,7 @@
 import { ERROR_CODES } from "../../constants/errorCodes.js";
 import { AppError } from "../../utils/AppError.js";
 import { StudentProfile } from "./studentProfile.model.js";
+import { getSignedFileUrl, uploadPrivateFile } from "../../services/upload.service.js";
 
 const REQUIRED_TEXT_FIELDS = [
   "fullName",
@@ -58,6 +59,29 @@ export function computeProfileCompletion(profile) {
   };
 }
 
+function extensionFromUrl(url) {
+  const match = /\.([a-z0-9]+)(?:[?#]|$)/i.exec(String(url || ""));
+  return match ? match[1].toLowerCase() : "";
+}
+
+// Stored URLs are signed at upload time and expire quickly, so reads
+// regenerate a fresh short-lived signed URL from the stored key.
+// Falls back to the stored URL when storage is not configured.
+function withFreshSignedUrl(subdoc, resourceType) {
+  if (!subdoc?.publicId) return subdoc;
+  try {
+    return {
+      ...subdoc,
+      url: getSignedFileUrl(subdoc.publicId, {
+        resourceType,
+        format: subdoc.format || extensionFromUrl(subdoc.url),
+      }),
+    };
+  } catch {
+    return subdoc;
+  }
+}
+
 function formatProfileResponse(profileDoc, user) {
   const base = profileDoc
     ? profileDoc.toJSON()
@@ -77,6 +101,12 @@ function formatProfileResponse(profileDoc, user) {
         livePhoto: { url: "", publicId: "", capturedAt: null },
         hostelCertificate: { url: "", publicId: "", mimeType: "", uploadedAt: null },
       };
+
+  base.livePhoto = withFreshSignedUrl(base.livePhoto, "image");
+  base.hostelCertificate = withFreshSignedUrl(
+    base.hostelCertificate,
+    base.hostelCertificate?.mimeType === "application/pdf" ? "raw" : "image",
+  );
 
   const { isComplete, missingFields } = computeProfileCompletion(base);
 
@@ -133,6 +163,57 @@ export async function upsertOwnProfile(user, payload) {
   const { isComplete } = computeProfileCompletion(profile);
   profile.isComplete = isComplete;
 
+  await profile.save();
+
+  return formatProfileResponse(profile, user);
+}
+
+async function getOrCreateProfile(user) {
+  let profile = await StudentProfile.findOne({ user: user.id });
+  if (!profile) {
+    profile = new StudentProfile({ user: user.id });
+  }
+  return profile;
+}
+
+export async function updateLivePhoto(user, file) {
+  if (!file?.buffer) {
+    throw new AppError(400, ERROR_CODES.FILE_REQUIRED, "A photo file is required");
+  }
+
+  const uploaded = await uploadPrivateFile(file, {
+    folder: `svit-gate-pass/students/${user.id}/live-photo`,
+  });
+
+  const profile = await getOrCreateProfile(user);
+  profile.livePhoto = {
+    url: uploaded.url,
+    publicId: uploaded.key,
+    format: uploaded.format,
+    capturedAt: new Date(),
+  };
+  await profile.save();
+
+  return formatProfileResponse(profile, user);
+}
+
+export async function updateHostelCertificate(user, file) {
+  if (!file?.buffer) {
+    throw new AppError(400, ERROR_CODES.FILE_REQUIRED, "A certificate file is required");
+  }
+
+  const uploaded = await uploadPrivateFile(file, {
+    folder: `svit-gate-pass/students/${user.id}/hostel-certificate`,
+  });
+
+  const profile = await getOrCreateProfile(user);
+  profile.hostelCertificate = {
+    url: uploaded.url,
+    publicId: uploaded.key,
+    format: uploaded.format,
+    mimeType: file.mimetype,
+    uploadedAt: new Date(),
+  };
   await profile.save();
 
   return formatProfileResponse(profile, user);
