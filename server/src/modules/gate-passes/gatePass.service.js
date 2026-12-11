@@ -4,7 +4,7 @@ import { ACTIVE_PASS_STATUSES, PASS_STATUSES } from "../../constants/passStatus.
 import { ROLES } from "../../constants/roles.js";
 import { AppError } from "../../utils/AppError.js";
 import { formatPassNumber, passNumberMonthKey } from "../../utils/passNumber.js";
-import { getStudentProfile } from "../profile/profile.service.js";
+import { getOwnProfile } from "../students/student.service.js";
 import { GatePass } from "./gatePass.model.js";
 import { PassCounter } from "./passCounter.model.js";
 import { transitionPassStatus } from "./passStateMachine.service.js";
@@ -71,7 +71,7 @@ export async function createGatePass({
 // expected return time plus the overdue grace period — the same moment
 // the cron job would flag an OUT pass OVERDUE (see passExpiry.job.js).
 export async function createPassForStudent({ studentId, purpose = "", outTime, inTime }) {
-  const profile = await getStudentProfile(studentId);
+  const profile = await getOwnProfile({ id: studentId });
   if (!profile.isComplete) {
     throw new AppError(
       403,
