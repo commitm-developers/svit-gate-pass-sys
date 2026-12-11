@@ -19,7 +19,12 @@ export default function LoginForm() {
       const user = await signIn(form);
       navigate(getHomeRoute(user.role), { replace: true });
     } catch (error) {
-      toast.error(error.response?.data?.message || "Unable to sign in. Please try again.");
+      const message =
+        error.response?.data?.error?.message ||
+        (error.response?.status === 401
+          ? "Incorrect email or password. Please try again."
+          : "Unable to sign in. Please try again.");
+      toast.error(message);
     } finally {
       setIsSubmitting(false);
     }
