@@ -1,4 +1,8 @@
-import { getDashboardSummary, getStudentStatsForUser } from "./dashboard.service.js";
+import {
+  getCurrentlyOutList,
+  getDashboardSummary,
+  getStudentStatsForUser,
+} from "./dashboard.service.js";
 
 export async function getAdminSummary(req, res) {
   const summary = await getDashboardSummary();
@@ -6,6 +10,15 @@ export async function getAdminSummary(req, res) {
   res.status(200).json({
     success: true,
     data: summary,
+  });
+}
+
+export async function getCurrentlyOut(req, res) {
+  const list = await getCurrentlyOutList();
+
+  res.status(200).json({
+    success: true,
+    data: list,
   });
 }
 

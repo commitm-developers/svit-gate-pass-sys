@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  buildCurrentlyOutList,
   buildDashboardSummary,
   getStudentStats,
 } from "../../src/modules/dashboard/dashboard.service.js";
@@ -180,6 +181,114 @@ describe("buildDashboardSummary", () => {
       present: 0,
       currentlyOut: 0,
       periods: { today: 0, thisWeek: 0, thisMonth: 0, thisYear: 0 },
+    });
+  });
+});
+
+describe("buildCurrentlyOutList", () => {
+  const outPass = (overrides = {}) => ({
+    _id: "pass-out",
+    student: "student-1",
+    passNumber: "GP-2601-0001",
+    purpose: "Home visit",
+    status: "OUT",
+    validFrom: ist("2026-01-15T09:00:00+05:30"),
+    expectedReturnAt: ist("2026-01-16T10:00:00+05:30"),
+    validTo: ist("2026-01-16T10:30:00+05:30"),
+    actualOutAt: ist("2026-01-15T09:05:00+05:30"),
+    outAt: null,
+    createdAt: ist("2026-01-15T08:00:00+05:30"),
+    ...overrides,
+  });
+
+  it("sorts OVERDUE first, then by earliest expected return", () => {
+    const usersById = new Map([["student-1", { name: "Aarav Patel", username: "aarav" }]]);
+    const passes = [
+      outPass({ _id: "out-late", passNumber: "GP-4" }),
+      outPass({
+        _id: "overdue-newer",
+        passNumber: "GP-2",
+        status: "OVERDUE",
+        expectedReturnAt: ist("2026-01-14T10:00:00+05:30"),
+      }),
+      outPass({
+        _id: "out-earlier",
+        passNumber: "GP-3",
+        expectedReturnAt: ist("2026-01-15T18:00:00+05:30"),
+      }),
+      outPass({
+        _id: "overdue-older",
+        passNumber: "GP-1",
+        status: "OVERDUE",
+        expectedReturnAt: ist("2026-01-12T10:00:00+05:30"),
+      }),
+    ];
+
+    const list = buildCurrentlyOutList({ passes, usersById });
+
+    expect(list.students.map((s) => s.passNumber)).toEqual(["GP-1", "GP-2", "GP-3", "GP-4"]);
+    expect(list).toMatchObject({ count: 4, overdueCount: 2, outCount: 2 });
+  });
+
+  it("includes photo, room, destination and times, with profile fallbacks when missing", () => {
+    const usersById = new Map([["student-1", { name: "Aarav Patel", username: "aarav" }]]);
+    const profilesByUser = new Map([
+      [
+        "student-1",
+        {
+          fullName: "Aarav Patel",
+          enrollmentNumber: "22CS001",
+          hostelBlock: "Boys Hostel A",
+          roomNumber: "214",
+          livePhoto: { url: "https://example.com/photo.jpg", publicId: "photo-1" },
+        },
+      ],
+    ]);
+    const withProfile = outPass();
+    const withoutProfile = outPass({
+      _id: "pass-2",
+      student: "student-2",
+      passNumber: "GP-2601-0002",
+      expectedReturnAt: ist("2026-01-17T10:00:00+05:30"),
+    });
+
+    const list = buildCurrentlyOutList({
+      passes: [withProfile, withoutProfile],
+      usersById,
+      profilesByUser,
+    });
+    const [first, second] = list.students;
+
+    expect(first).toMatchObject({
+      passNumber: "GP-2601-0001",
+      status: "OUT",
+      studentName: "Aarav Patel",
+      username: "aarav",
+      enrollmentNo: "22CS001",
+      photoUrl: "https://example.com/photo.jpg",
+      hostelBlock: "Boys Hostel A",
+      roomNumber: "214",
+      destination: "Home visit",
+      purpose: "Home visit",
+    });
+    expect(first.actualOutAt.getTime()).toBe(ist("2026-01-15T09:05:00+05:30").getTime());
+    expect(first.expectedReturnAt.getTime()).toBe(ist("2026-01-16T10:00:00+05:30").getTime());
+
+    expect(second).toMatchObject({
+      studentId: "student-2",
+      studentName: "",
+      photoUrl: "",
+      hostelBlock: "",
+      roomNumber: "",
+    });
+  });
+
+  it("returns an empty list for no passes", () => {
+    expect(buildCurrentlyOutList({ passes: [] })).toEqual({
+      count: 0,
+      overdueCount: 0,
+      outCount: 0,
+      students: [],
     });
   });
 });

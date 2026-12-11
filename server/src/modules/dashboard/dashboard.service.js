@@ -3,6 +3,7 @@ import { ROLES } from "../../constants/roles.js";
 import { User } from "../auth/user.model.js";
 import { GatePass } from "../gate-passes/gatePass.model.js";
 import { PASS_STATUSES } from "../../constants/passStatus.js";
+import { StudentProfile } from "../students/studentProfile.model.js";
 
 const IST_TIME_ZONE = "Asia/Kolkata";
 const WEEK_DAYS = 7;
@@ -183,6 +184,102 @@ export async function getDashboardSummary({ now = new Date() } = {}) {
   const passes = await GatePass.find({}).select("status createdAt").lean();
 
   return buildDashboardSummary({ strength, passes, now });
+}
+
+function compareCurrentlyOut(a, b) {
+  // OVERDUE first, then earliest expected return (longest overdue
+  // first within each group), then newest pass as a stable tie-break.
+  const rank = (pass) => (pass.status === PASS_STATUSES.OVERDUE ? 0 : 1);
+  const rankDiff = rank(a) - rank(b);
+  if (rankDiff !== 0) return rankDiff;
+
+  const aDue = a.expectedReturnAt
+    ? new Date(a.expectedReturnAt).getTime()
+    : Number.MAX_SAFE_INTEGER;
+  const bDue = b.expectedReturnAt
+    ? new Date(b.expectedReturnAt).getTime()
+    : Number.MAX_SAFE_INTEGER;
+  if (aDue !== bDue) return aDue - bDue;
+
+  const aCreated = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+  const bCreated = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+  return bCreated - aCreated;
+}
+
+// Pure mapping for the currently-out list (DASH-BE-03): OUT and
+// OVERDUE passes with the student's photo/room, destination, and
+// planned/actual times. `destination` mirrors `purpose`, matching
+// the scan-card convention until the create-pass contract splits them.
+export function buildCurrentlyOutList({
+  passes = [],
+  usersById = new Map(),
+  profilesByUser = new Map(),
+}) {
+  const sorted = [...passes].sort(compareCurrentlyOut);
+
+  const students = sorted.map((pass) => {
+    const studentId = String(pass.student);
+    const user = usersById.get(studentId);
+    const profile = profilesByUser.get(studentId);
+
+    return {
+      id: String(pass._id || pass.id),
+      passNumber: pass.passNumber || "",
+      status: pass.status,
+      studentId,
+      studentName: user?.name || profile?.fullName || "",
+      username: user?.username || "",
+      enrollmentNo: profile?.enrollmentNumber || "",
+      photoUrl: profile?.livePhoto?.url || "",
+      hostelBlock: profile?.hostelBlock || "",
+      roomNumber: profile?.roomNumber || "",
+      destination: pass.purpose || "",
+      purpose: pass.purpose || "",
+      plannedOutAt: pass.validFrom || null,
+      actualOutAt: pass.actualOutAt || pass.outAt || null,
+      expectedReturnAt: pass.expectedReturnAt || null,
+      validTo: pass.validTo || null,
+    };
+  });
+
+  return {
+    count: students.length,
+    overdueCount: students.filter((s) => s.status === PASS_STATUSES.OVERDUE).length,
+    outCount: students.filter((s) => s.status === PASS_STATUSES.OUT).length,
+    students,
+  };
+}
+
+// Three bounded lean queries (passes, users, profiles) joined in
+// memory — no per-student queries, keeping the response fast.
+export async function getCurrentlyOutList() {
+  const passes = await GatePass.find({
+    status: { $in: [PASS_STATUSES.OUT, PASS_STATUSES.OVERDUE] },
+  })
+    .select(
+      "student passNumber purpose status validFrom expectedReturnAt validTo actualOutAt outAt createdAt",
+    )
+    .lean();
+
+  if (passes.length === 0) {
+    return buildCurrentlyOutList({ passes: [] });
+  }
+
+  const studentIds = [...new Set(passes.map((pass) => String(pass.student)))];
+  const [users, profiles] = await Promise.all([
+    User.find({ _id: { $in: studentIds } })
+      .select("name username")
+      .lean(),
+    StudentProfile.find({ user: { $in: studentIds } })
+      .select("user fullName enrollmentNumber hostelBlock roomNumber livePhoto")
+      .lean(),
+  ]);
+
+  return buildCurrentlyOutList({
+    passes,
+    usersById: new Map(users.map((user) => [String(user._id), user])),
+    profilesByUser: new Map(profiles.map((profile) => [String(profile.user), profile])),
+  });
 }
 
 export async function getStudentStatsForUser(userId, { now = new Date() } = {}) {
