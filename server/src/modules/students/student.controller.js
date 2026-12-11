@@ -1,7 +1,7 @@
-import { getStudentProfile, updateStudentProfile } from "./profile.service.js";
+import { getOwnProfile, upsertOwnProfile } from "./student.service.js";
 
 export async function getProfile(req, res) {
-  const profile = await getStudentProfile(req.user.id);
+  const profile = await getOwnProfile(req.user);
   res.status(200).json({
     success: true,
     data: { profile },
@@ -9,7 +9,7 @@ export async function getProfile(req, res) {
 }
 
 export async function updateProfile(req, res) {
-  const profile = await updateStudentProfile(req.user.id, req.body);
+  const profile = await upsertOwnProfile(req.user, req.body);
   res.status(200).json({
     success: true,
     data: { profile },
