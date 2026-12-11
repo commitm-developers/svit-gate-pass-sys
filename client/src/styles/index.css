@@ -600,6 +600,21 @@ td {
   border-radius: 999px;
   background: var(--brand);
 }
+.refresh-note {
+  color: #64748b;
+  font-size: 0.85rem;
+}
+.out-search {
+  max-width: 420px;
+  margin-bottom: 1rem;
+}
+.row-overdue {
+  background: #fff1f2;
+}
+.row-overdue td:first-child {
+  border-left: 4px solid #e11d48;
+  font-weight: 600;
+}
 .scan-cta {
   display: flex;
   align-items: center;

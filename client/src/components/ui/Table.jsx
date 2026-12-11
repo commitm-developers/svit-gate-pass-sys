@@ -1,4 +1,4 @@
-export default function Table({ headers = [], rows = [] }) {
+export default function Table({ headers = [], rows = [], rowClassNames = [] }) {
   return (
     <div className="table-wrap">
       <table>
@@ -11,7 +11,7 @@ export default function Table({ headers = [], rows = [] }) {
         </thead>
         <tbody>
           {rows.map((row, index) => (
-            <tr key={index}>
+            <tr key={index} className={rowClassNames[index]}>
               {row.map((cell, cellIndex) => (
                 <td key={cellIndex}>{cell ?? "—"}</td>
               ))}
