@@ -91,8 +91,9 @@ describe("StudentDashboardPage", () => {
     expect(screen.getByText("This month")).toBeInTheDocument();
     expect(screen.getByText("Late returns")).toBeInTheDocument();
 
-    // Tracker skips the RETURNED entry and shows the active OUT pass.
-    expect(screen.getByText("GP-2601-0006")).toBeInTheDocument();
+    // Tracker skips the RETURNED entry and shows the active OUT pass
+    // (the timeline section below also lists its pass number).
+    expect(screen.getAllByText("GP-2601-0006").length).toBeGreaterThan(0);
     expect(screen.getByText("City trip")).toBeInTheDocument();
     expect(screen.getByLabelText(/gate pass status: out/i)).toBeInTheDocument();
 

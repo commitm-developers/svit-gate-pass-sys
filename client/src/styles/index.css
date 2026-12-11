@@ -564,6 +564,51 @@ td {
   color: #64748b;
   white-space: nowrap;
 }
+.timeline-rows {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+.timeline-row-head,
+.timeline-row-times {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+}
+.timeline-row-head span:first-child {
+  font-weight: 600;
+}
+.timeline-row-times {
+  color: #64748b;
+  font-size: 0.78rem;
+}
+.timeline-track {
+  position: relative;
+  height: 18px;
+  margin: 0.35rem 0;
+  border-radius: 999px;
+  background: #eef2f7;
+}
+.timeline-bar {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  min-width: 6px;
+  border-radius: 999px;
+  background: var(--brand);
+}
+.timeline-bar-in-progress {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--brand),
+    var(--brand) 6px,
+    #93c5fd 6px,
+    #93c5fd 12px
+  );
+}
 .inline-form {
   display: flex;
   align-items: end;
