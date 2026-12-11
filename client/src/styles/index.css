@@ -368,6 +368,19 @@ p {
 .pass-card--disabled .qr-view-image {
   filter: grayscale(1);
 }
+.verify-photo {
+  width: 160px;
+  height: 160px;
+  border-radius: 1rem;
+  font-size: 2rem;
+  flex-shrink: 0;
+}
+.verify-action {
+  margin-top: 1rem;
+  width: 100%;
+  padding: 0.9rem 1rem;
+  font-size: 1.05rem;
+}
 .qr-view {
   flex-basis: 100%;
   display: grid;
