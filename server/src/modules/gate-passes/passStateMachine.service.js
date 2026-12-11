@@ -60,13 +60,13 @@ export async function transitionPassStatusAtomically(
   passId,
   expectedStatus,
   nextStatus,
-  { now = new Date() } = {},
+  { now = new Date(), extraFields = {} } = {},
 ) {
   assertCanTransition(expectedStatus, nextStatus);
 
   const updated = await GatePass.findOneAndUpdate(
     { _id: passId, status: expectedStatus },
-    { $set: { status: nextStatus, ...timestampUpdate(nextStatus, now) } },
+    { $set: { status: nextStatus, ...timestampUpdate(nextStatus, now), ...extraFields } },
     { new: true, runValidators: true },
   );
 

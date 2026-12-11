@@ -1,11 +1,13 @@
 import { env } from "../../config/env.js";
 import { ERROR_CODES } from "../../constants/errorCodes.js";
-import { ACTIVE_PASS_STATUSES } from "../../constants/passStatus.js";
+import { ACTIVE_PASS_STATUSES, PASS_STATUSES } from "../../constants/passStatus.js";
+import { ROLES } from "../../constants/roles.js";
 import { AppError } from "../../utils/AppError.js";
 import { formatPassNumber, passNumberMonthKey } from "../../utils/passNumber.js";
 import { getOwnProfile } from "../students/student.service.js";
 import { GatePass } from "./gatePass.model.js";
 import { PassCounter } from "./passCounter.model.js";
+import { transitionPassStatus } from "./passStateMachine.service.js";
 import { signQrToken } from "./qr.service.js";
 
 // Allocates the next pass number for the date's month (GP-YYMM-####).
@@ -107,4 +109,79 @@ export async function createPassForStudent({ studentId, purpose = "", outTime, i
   });
 
   return { pass: pass.toJSON(), qrToken };
+}
+
+// --- List / detail / cancel (GP-BE-04) ---
+
+function passNotFoundError() {
+  return new AppError(404, ERROR_CODES.NOT_FOUND, "Gate pass not found");
+}
+
+export async function listPassesForUser({
+  requesterId,
+  role,
+  status,
+  from,
+  to,
+  page = 1,
+  limit = 20,
+  studentId,
+}) {
+  const query = {};
+
+  // Students only ever see their own passes; staff may filter by
+  // student, otherwise they see every pass.
+  if (role === ROLES.STUDENT) {
+    query.student = requesterId;
+  } else if (studentId) {
+    query.student = studentId;
+  }
+
+  if (status) {
+    query.status = status;
+  }
+  if (from || to) {
+    query.createdAt = {};
+    if (from) query.createdAt.$gte = from;
+    if (to) query.createdAt.$lte = to;
+  }
+
+  const skip = (page - 1) * limit;
+  const [passes, total] = await Promise.all([
+    GatePass.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit),
+    GatePass.countDocuments(query),
+  ]);
+
+  return {
+    passes: passes.map((pass) => pass.toJSON()),
+    pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+  };
+}
+
+async function loadPassForUser({ requesterId, role, passId }) {
+  const pass = await GatePass.findById(passId);
+  if (!pass) {
+    throw passNotFoundError();
+  }
+  // Students get a plain 404 for other students' passes, so pass
+  // existence/ownership is not leaked across accounts.
+  if (role === ROLES.STUDENT && String(pass.student) !== String(requesterId)) {
+    throw passNotFoundError();
+  }
+  return pass;
+}
+
+export async function getPassForUser({ requesterId, role, passId }) {
+  const pass = await loadPassForUser({ requesterId, role, passId });
+  return pass.toJSON();
+}
+
+export async function cancelPassForUser({ requesterId, role, passId }) {
+  const pass = await loadPassForUser({ requesterId, role, passId });
+
+  // Only GENERATED passes can cancel; transitionPassStatus throws
+  // 409 INVALID_STATUS_TRANSITION for every other state.
+  await transitionPassStatus(pass, PASS_STATUSES.CANCELLED);
+
+  return pass.toJSON();
 }

@@ -20,7 +20,13 @@ export default function QrScanner({ onScan }) {
   const rawId = useId();
   const readerId = `qr-reader-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const scannerRef = useRef(null);
+  const startingRef = useRef(false);
   const lastScanRef = useRef({ value: "", time: 0 });
+  const onScanRef = useRef(onScan);
+
+  useEffect(() => {
+    onScanRef.current = onScan;
+  }, [onScan]);
 
   const [code, setCode] = useState("");
   const [isScanning, setIsScanning] = useState(false);
@@ -45,68 +51,80 @@ export default function QrScanner({ onScan }) {
     }
   }, []);
 
-  useEffect(() => () => void stopScanner(), [stopScanner]);
-
-  async function startScanner() {
-    if (typeof window !== "undefined" && window.isSecureContext === false) {
-      setCameraError("Camera scanner requires an HTTPS connection (or localhost).");
-      return;
-    }
-
-    if (!navigator?.mediaDevices?.getUserMedia) {
-      setCameraError("Camera scanning is not supported in this browser.");
-      return;
-    }
-
-    setIsStarting(true);
-    setCameraError("");
-    await stopScanner();
+  const startScanner = useCallback(async () => {
+    if (startingRef.current) return;
+    startingRef.current = true;
 
     try {
-      const formats = Html5QrcodeSupportedFormats?.QR_CODE
-        ? [Html5QrcodeSupportedFormats.QR_CODE]
-        : undefined;
-      const instance = new Html5Qrcode(readerId, {
-        formatsToSupport: formats,
-        verbose: false,
-      });
-      scannerRef.current = instance;
+      if (typeof window !== "undefined" && window.isSecureContext === false) {
+        setCameraError("Camera scanner requires an HTTPS connection (or localhost).");
+        return;
+      }
 
-      await instance.start(
-        { facingMode: "environment" },
-        {
-          fps: SCANNER_FPS,
-          qrbox: computeQrBox,
-          aspectRatio: 1,
-          disableFlip: false,
-        },
-        (decodedText) => {
-          const trimmed = decodedText?.trim();
-          if (!trimmed) return;
+      if (!navigator?.mediaDevices?.getUserMedia) {
+        setCameraError("Camera scanning is not supported in this browser.");
+        return;
+      }
 
-          const now = Date.now();
-          if (
-            lastScanRef.current.value === trimmed &&
-            now - lastScanRef.current.time < SCAN_DEBOUNCE_MS
-          ) {
-            return;
-          }
-
-          lastScanRef.current = { value: trimmed, time: now };
-          void stopScanner();
-          onScan?.(trimmed);
-        },
-        () => {},
-      );
-
-      setIsScanning(true);
-    } catch (err) {
+      setIsStarting(true);
+      setCameraError("");
       await stopScanner();
-      setCameraError(getCameraErrorMessage(err));
+
+      try {
+        const formats = Html5QrcodeSupportedFormats?.QR_CODE
+          ? [Html5QrcodeSupportedFormats.QR_CODE]
+          : undefined;
+        const instance = new Html5Qrcode(readerId, {
+          formatsToSupport: formats,
+          verbose: false,
+        });
+        scannerRef.current = instance;
+
+        await instance.start(
+          { facingMode: "environment" },
+          {
+            fps: SCANNER_FPS,
+            qrbox: computeQrBox,
+            aspectRatio: 1,
+            disableFlip: false,
+          },
+          (decodedText) => {
+            const trimmed = decodedText?.trim();
+            if (!trimmed) return;
+
+            const now = Date.now();
+            if (
+              lastScanRef.current.value === trimmed &&
+              now - lastScanRef.current.time < SCAN_DEBOUNCE_MS
+            ) {
+              return;
+            }
+
+            lastScanRef.current = { value: trimmed, time: now };
+            void stopScanner();
+            onScanRef.current?.(trimmed);
+          },
+          () => {},
+        );
+
+        setIsScanning(true);
+      } catch (err) {
+        await stopScanner();
+        setCameraError(getCameraErrorMessage(err));
+      }
     } finally {
+      startingRef.current = false;
       setIsStarting(false);
     }
-  }
+  }, [readerId, stopScanner]);
+
+  // Open the rear camera as soon as the scanner page appears, so a
+  // guard only has to grant permission once and then scan hands-free.
+  useEffect(() => {
+    void startScanner();
+  }, [startScanner]);
+
+  useEffect(() => () => void stopScanner(), [stopScanner]);
 
   function handleManualSubmit(event) {
     event.preventDefault();
