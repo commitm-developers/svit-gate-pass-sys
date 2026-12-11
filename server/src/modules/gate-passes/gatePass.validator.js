@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PASS_STATUS_VALUES } from "../../constants/passStatus.js";
 
 // Untouched form fields arrive as ""; treat them as unset (see env.js).
 const emptyToUndefined = (value) => (value === "" ? undefined : value);
@@ -23,4 +24,35 @@ export const createPassSchema = z
   .refine((data) => data.inTime.getTime() > data.outTime.getTime(), {
     message: "In time must be after out time",
     path: ["inTime"],
+  });
+
+const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
+
+export const passIdParamSchema = z.object({
+  id: z.string().regex(OBJECT_ID_PATTERN, "Invalid pass id"),
+});
+
+// List filters (GP-BE-04): optional status + created-date range,
+// staff-only student filter, and pagination (defaults 1/20, max 100).
+export const listPassQuerySchema = z
+  .object({
+    status: z.preprocess(emptyToUndefined, z.enum(PASS_STATUS_VALUES).optional()),
+    from: z.preprocess(
+      emptyToUndefined,
+      z.coerce.date({ error: "From date must be a valid date" }).optional(),
+    ),
+    to: z.preprocess(
+      emptyToUndefined,
+      z.coerce.date({ error: "To date must be a valid date" }).optional(),
+    ),
+    student: z.preprocess(
+      emptyToUndefined,
+      z.string().regex(OBJECT_ID_PATTERN, "Invalid student id").optional(),
+    ),
+    page: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).default(1)),
+    limit: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(100).default(20)),
+  })
+  .refine((data) => !data.from || !data.to || data.to.getTime() >= data.from.getTime(), {
+    message: "To date must be on or after from date",
+    path: ["to"],
   });
