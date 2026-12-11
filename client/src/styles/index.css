@@ -292,18 +292,29 @@ p {
   font-weight: 600;
   text-transform: capitalize;
 }
-.status-approved,
-.status-completed {
+.status-returned {
   background: #dcfce7;
   color: #166534;
 }
-.status-pending {
+.status-generated {
   background: #fef3c7;
   color: #92400e;
 }
-.status-rejected {
+.status-out {
+  background: #dbeafe;
+  color: #1e40af;
+}
+.status-overdue {
+  background: #ffedd5;
+  color: #9a3412;
+}
+.status-cancelled {
   background: #fee2e2;
   color: #991b1b;
+}
+.status-expired {
+  background: #e2e8f0;
+  color: #475569;
 }
 .pass-card,
 .row-between {
@@ -318,6 +329,47 @@ p {
 .pass-card p {
   margin: 0;
   font-size: 0.85rem;
+}
+.pass-card {
+  flex-wrap: wrap;
+}
+.pass-card-main {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+}
+.pass-photo {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.pass-photo-placeholder {
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.pass-card--disabled {
+  opacity: 0.6;
+}
+.pass-card--disabled .qr-view-image {
+  filter: grayscale(1);
+}
+.qr-view {
+  flex-basis: 100%;
+  display: grid;
+  place-items: center;
+}
+.qr-view-image {
+  width: min(220px, 100%);
+  height: auto;
 }
 .stack {
   display: grid;
