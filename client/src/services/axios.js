@@ -6,12 +6,8 @@ const api = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("svit.accessToken");
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  return config;
-});
-
+// No request interceptor: authentication is the server's httpOnly
+// cookie (sent via withCredentials above), never a JS-readable token.
 api.interceptors.response.use(
   (response) => response,
   (error) => {

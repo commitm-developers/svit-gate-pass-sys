@@ -1,0 +1,69 @@
+import jwt from "jsonwebtoken";
+import { env } from "../config/env.js";
+import { ERROR_CODES } from "../constants/errorCodes.js";
+import { AUTH_COOKIE_NAME } from "../modules/auth/auth.service.js";
+import { User } from "../modules/auth/user.model.js";
+import { AppError } from "../utils/AppError.js";
+
+function parseCookies(cookieHeader) {
+  if (!cookieHeader || typeof cookieHeader !== "string") {
+    return {};
+  }
+
+  const cookies = {};
+  for (const pair of cookieHeader.split(";")) {
+    const separatorIndex = pair.indexOf("=");
+    if (separatorIndex === -1) continue;
+
+    const key = pair.slice(0, separatorIndex).trim();
+    const rawValue = pair.slice(separatorIndex + 1).trim();
+    if (!key) continue;
+
+    try {
+      cookies[key] = decodeURIComponent(rawValue);
+    } catch {
+      cookies[key] = rawValue;
+    }
+  }
+
+  return cookies;
+}
+
+/**
+ * Verifies the httpOnly auth JWT cookie and populates `req.user`.
+ */
+export async function authenticate(req, _res, next) {
+  try {
+    const cookies = parseCookies(req.headers.cookie);
+    const token = cookies[AUTH_COOKIE_NAME];
+
+    if (!token) {
+      return next(new AppError(401, ERROR_CODES.UNAUTHORIZED, "Authentication required"));
+    }
+
+    const decoded = jwt.verify(token, env.jwtSecret);
+    if (!decoded?.sub) {
+      return next(new AppError(401, ERROR_CODES.UNAUTHORIZED, "Invalid token"));
+    }
+
+    const user = await User.findById(decoded.sub);
+    if (!user) {
+      return next(new AppError(401, ERROR_CODES.UNAUTHORIZED, "Authentication required"));
+    }
+
+    if (!user.isActive) {
+      return next(
+        new AppError(
+          403,
+          ERROR_CODES.FORBIDDEN,
+          "Account is inactive. Please contact an administrator.",
+        ),
+      );
+    }
+
+    req.user = user.toJSON();
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+}

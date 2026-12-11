@@ -46,9 +46,12 @@ describe("QrScanner", () => {
     vi.restoreAllMocks();
   });
 
-  it("submits a manually entered pass code", () => {
+  it("submits a manually entered pass code", async () => {
     const onScan = vi.fn();
     render(<QrScanner onScan={onScan} />);
+
+    // The scanner auto-starts on mount; let that settle first.
+    await screen.findByRole("button", { name: /stop camera/i });
 
     fireEvent.change(screen.getByLabelText(/pass code/i), {
       target: { value: "  GP-2612-0001  " },
@@ -58,20 +61,19 @@ describe("QrScanner", () => {
     expect(onScan).toHaveBeenCalledWith("GP-2612-0001");
   });
 
-  it("shows an HTTPS error when not in a secure context", () => {
+  it("shows an HTTPS error when not in a secure context", async () => {
     Object.defineProperty(window, "isSecureContext", {
       value: false,
       configurable: true,
     });
 
     render(<QrScanner />);
-    fireEvent.click(screen.getByRole("button", { name: /scan qr with camera/i }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent(/HTTPS/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/HTTPS/i);
     expect(mockStart).not.toHaveBeenCalled();
   });
 
-  it("starts rear-camera QR scan, debounces duplicate frames, and stops cleanly", async () => {
+  it("auto-starts the rear camera on mount, debounces duplicate frames, and stops cleanly", async () => {
     let onDecodeCallback;
     mockStart.mockImplementation(async (_camera, _config, onDecode) => {
       onDecodeCallback = onDecode;
@@ -79,8 +81,6 @@ describe("QrScanner", () => {
 
     const onScan = vi.fn();
     const { unmount } = render(<QrScanner onScan={onScan} />);
-
-    fireEvent.click(screen.getByRole("button", { name: /scan qr with camera/i }));
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /stop camera/i })).toBeInTheDocument();
