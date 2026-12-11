@@ -3,8 +3,8 @@ import { ROLES } from "../../constants/roles.js";
 import { authenticate } from "../../middleware/auth.middleware.js";
 import { protectRoute } from "../../middleware/rbac.middleware.js";
 import { validate } from "../../middleware/validate.middleware.js";
-import { createPass } from "./gatePass.controller.js";
-import { createPassSchema } from "./gatePass.validator.js";
+import { cancelPass, createPass, getPass, listPasses } from "./gatePass.controller.js";
+import { createPassSchema, passIdParamSchema } from "./gatePass.validator.js";
 import { confirmExit, verifyPass } from "./scan.controller.js";
 import { verifyPassSchema } from "./scan.validator.js";
 
@@ -27,9 +27,35 @@ router.post(
 );
 
 // Students create passes only for themselves (req.user.id scopes the
-// service). List/detail/cancel endpoints follow in GP-BE-04.
-router.use(...protectRoute(authenticate, ROLES.STUDENT));
+// service).
+router.post(
+  "/",
+  ...protectRoute(authenticate, ROLES.STUDENT),
+  validate(createPassSchema),
+  createPass,
+);
 
-router.post("/", validate(createPassSchema), createPass);
+// List/detail (GP-BE-04): students are scoped to their own passes in
+// the service; security/admin see the staff-wide view.
+router.get(
+  "/",
+  ...protectRoute(authenticate, ROLES.STUDENT, ROLES.SECURITY, ROLES.ADMIN),
+  listPasses,
+);
+router.get(
+  "/:id",
+  ...protectRoute(authenticate, ROLES.STUDENT, ROLES.SECURITY, ROLES.ADMIN),
+  validate(passIdParamSchema, "params"),
+  getPass,
+);
+
+// Cancel (GP-BE-04): owning student or admin; GENERATED passes only
+// (enforced by the state machine in the service).
+router.post(
+  "/:id/cancel",
+  ...protectRoute(authenticate, ROLES.STUDENT, ROLES.ADMIN),
+  validate(passIdParamSchema, "params"),
+  cancelPass,
+);
 
 export default router;
