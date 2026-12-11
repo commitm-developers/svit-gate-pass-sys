@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { getStudentStats } from "../../src/modules/dashboard/dashboard.service.js";
+import {
+  buildDashboardSummary,
+  getStudentStats,
+} from "../../src/modules/dashboard/dashboard.service.js";
 
 const GRACE_MS = 30 * 60 * 1000;
 // Fixed midday IST so IST calendar buckets are deterministic anywhere.
@@ -131,5 +134,52 @@ describe("getStudentStats", () => {
     expect(entry.actualOutAt.getTime()).toBe(ist("2026-01-12T09:00:00+05:30").getTime());
     expect(entry.actualInAt.getTime()).toBe(ist("2026-01-12T10:29:00+05:30").getTime());
     expect(entry.plannedInAt.getTime()).toBe(ist("2026-01-15T18:00:00+05:30").getTime());
+  });
+});
+
+describe("buildDashboardSummary", () => {
+  // NOW is Thu 2026-01-15 midday IST; the calendar week starts Mon 2026-01-12.
+  const summaryPass = (createdAt, status = "GENERATED") => ({ status, createdAt: ist(createdAt) });
+
+  it("counts calendar today/week/month/year periods by IST boundaries", () => {
+    const passes = [
+      summaryPass("2026-01-15T10:00:00+05:30"),
+      summaryPass("2026-01-12T00:00:00+05:30"),
+      summaryPass("2026-01-11T23:00:00+05:30"),
+      summaryPass("2026-01-01T00:00:00+05:30"),
+      summaryPass("2025-12-31T23:00:00+05:30"),
+      summaryPass("2026-01-15T09:00:00+05:30", "OUT"),
+      summaryPass("2025-06-01T09:00:00+05:30", "OVERDUE"),
+    ];
+
+    const summary = buildDashboardSummary({ strength: 100, passes, now: NOW });
+
+    expect(summary.periods).toEqual({ today: 2, thisWeek: 3, thisMonth: 5, thisYear: 5 });
+    expect(summary.currentlyOut).toBe(2);
+    expect(summary.strength).toBe(100);
+    expect(summary.present).toBe(98);
+  });
+
+  it("clamps present at zero when more students are out than the strength", () => {
+    const passes = [
+      summaryPass("2026-01-15T09:00:00+05:30", "OUT"),
+      summaryPass("2026-01-15T09:30:00+05:30", "OVERDUE"),
+    ];
+
+    const summary = buildDashboardSummary({ strength: 1, passes, now: NOW });
+
+    expect(summary.currentlyOut).toBe(2);
+    expect(summary.present).toBe(0);
+  });
+
+  it("returns zeroed periods for no passes", () => {
+    const summary = buildDashboardSummary({ strength: 0, passes: [], now: NOW });
+
+    expect(summary).toMatchObject({
+      strength: 0,
+      present: 0,
+      currentlyOut: 0,
+      periods: { today: 0, thisWeek: 0, thisMonth: 0, thisYear: 0 },
+    });
   });
 });

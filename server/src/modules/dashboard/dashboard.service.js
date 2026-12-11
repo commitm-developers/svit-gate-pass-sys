@@ -1,4 +1,6 @@
 import { env } from "../../config/env.js";
+import { ROLES } from "../../constants/roles.js";
+import { User } from "../auth/user.model.js";
 import { GatePass } from "../gate-passes/gatePass.model.js";
 import { PASS_STATUSES } from "../../constants/passStatus.js";
 
@@ -119,6 +121,68 @@ export function getStudentStats({
     monthlySeries: buildDailySeries(passes, todayKey, MONTH_DAYS),
     timeline: passes.slice(0, TIMELINE_LIMIT).map(toTimelineEntry),
   };
+}
+
+// Calendar IST period starts for the admin/security summary: today,
+// the current week (Monday-start), the current month, and the
+// current year. ASSUMPTION (confirm against PRD): calendar periods,
+// unlike the rolling windows in getStudentStats above.
+function getCalendarPeriodStarts(now) {
+  const todayKey = istDateKey(now);
+  const [year, month, day] = todayKey.split("-").map(Number);
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay(); // 0=Sun..6=Sat
+  const daysSinceMonday = (weekday + 6) % 7;
+  const monthPart = String(month).padStart(2, "0");
+
+  return {
+    today: istDayStartInstant(todayKey),
+    thisWeek: istDayStartInstant(addDaysToDateKey(todayKey, -daysSinceMonday)),
+    thisMonth: istDayStartInstant(`${year}-${monthPart}-01`),
+    thisYear: istDayStartInstant(`${year}-01-01`),
+  };
+}
+
+// Pure aggregation for the admin/security summary. There is no
+// settings module yet, so strength is the active student count
+// passed in by the caller; present = strength - currently out
+// (OUT or OVERDUE passes), clamped at 0 for inconsistent data such
+// as a student deactivated while out.
+export function buildDashboardSummary({ strength = 0, passes = [], now = new Date() }) {
+  const starts = getCalendarPeriodStarts(now);
+  const currentlyOutStatuses = new Set([PASS_STATUSES.OUT, PASS_STATUSES.OVERDUE]);
+
+  let currentlyOut = 0;
+  const periods = { today: 0, thisWeek: 0, thisMonth: 0, thisYear: 0 };
+
+  for (const pass of passes) {
+    if (currentlyOutStatuses.has(pass.status)) {
+      currentlyOut += 1;
+    }
+    if (!pass.createdAt) continue;
+    const createdAt = new Date(pass.createdAt);
+    if (createdAt >= starts.today) periods.today += 1;
+    if (createdAt >= starts.thisWeek) periods.thisWeek += 1;
+    if (createdAt >= starts.thisMonth) periods.thisMonth += 1;
+    if (createdAt >= starts.thisYear) periods.thisYear += 1;
+  }
+
+  return {
+    strength,
+    present: Math.max(0, strength - currentlyOut),
+    currentlyOut,
+    periods,
+    generatedAt: now,
+  };
+}
+
+export async function getDashboardSummary({ now = new Date() } = {}) {
+  const strength = await User.countDocuments({
+    role: ROLES.STUDENT,
+    isActive: true,
+  });
+  const passes = await GatePass.find({}).select("status createdAt").lean();
+
+  return buildDashboardSummary({ strength, passes, now });
 }
 
 export async function getStudentStatsForUser(userId, { now = new Date() } = {}) {
