@@ -600,6 +600,18 @@ td {
   border-radius: 999px;
   background: var(--brand);
 }
+.scan-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-decoration: none;
+}
 .timeline-bar-in-progress {
   background: repeating-linear-gradient(
     -45deg,

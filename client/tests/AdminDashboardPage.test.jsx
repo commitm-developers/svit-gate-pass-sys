@@ -1,0 +1,90 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import AdminDashboardPage from "../src/pages/admin/AdminDashboardPage.jsx";
+import { getAdminSummary } from "../src/features/dashboard/api.js";
+
+vi.mock("../src/features/dashboard/api.js", () => ({
+  getDashboardStats: vi.fn(),
+  getAdminSummary: vi.fn(),
+  getCurrentlyOut: vi.fn(),
+}));
+
+const SUMMARY = {
+  strength: 240,
+  present: 232,
+  currentlyOut: 8,
+  periods: { today: 12, thisWeek: 40, thisMonth: 110, thisYear: 850 },
+  generatedAt: "2026-01-15T06:30:00.000Z",
+};
+
+function renderAdminPage() {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <AdminDashboardPage />
+    </QueryClientProvider>,
+  );
+}
+
+describe("AdminDashboardPage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("shows strength/present/outside cards, period counts and trend chart", async () => {
+    getAdminSummary.mockResolvedValue(SUMMARY);
+
+    const { container } = renderAdminPage();
+
+    expect(await screen.findByText("Total strength")).toBeInTheDocument();
+    expect(screen.getByText("Present")).toBeInTheDocument();
+    expect(screen.getByText("Currently outside")).toBeInTheDocument();
+    expect(screen.getAllByText("240").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("232").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("8").length).toBeGreaterThan(0);
+
+    expect(screen.getAllByText("Today").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("This week").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("This month").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("This year").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("850").length).toBeGreaterThan(0);
+
+    expect(screen.getByRole("img", { name: /pass counts by period chart/i })).toBeInTheDocument();
+    expect(container.querySelectorAll(".series-bar")).toHaveLength(4);
+  });
+
+  it("shows a loader while the summary is loading", () => {
+    getAdminSummary.mockReturnValue(new Promise(() => {}));
+
+    renderAdminPage();
+
+    expect(screen.getByText(/loading dashboard/i)).toBeInTheDocument();
+    expect(screen.queryByText("Total strength")).not.toBeInTheDocument();
+  });
+
+  it("shows the server error and retries successfully", async () => {
+    getAdminSummary
+      .mockRejectedValueOnce({
+        response: {
+          status: 500,
+          data: { success: false, error: { message: "Summary unavailable" } },
+        },
+      })
+      .mockResolvedValue(SUMMARY);
+
+    renderAdminPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/summary unavailable/i);
+
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+
+    expect(await screen.findByText("Total strength")).toBeInTheDocument();
+  });
+});
