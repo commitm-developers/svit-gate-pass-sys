@@ -35,7 +35,12 @@ export default function PassForm({ onSuccess }) {
   const [now] = useState(() => new Date());
 
   const isProfileIncomplete = Boolean(profile && !profile.isComplete);
-  const roomLabel = [profile?.hostelName, profile?.roomNo].filter(Boolean).join(" · ");
+  const roomLabel = [
+    profile?.hostelBlock || profile?.hostelName,
+    profile?.roomNumber || profile?.roomNo,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   async function submit(event) {
     event.preventDefault();
