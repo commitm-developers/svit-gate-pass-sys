@@ -1,29 +1,185 @@
+import { useState } from "react";
+import { toast } from "sonner";
+import ConfirmDialog from "../../../components/common/ConfirmDialog.jsx";
 import EmptyState from "../../../components/common/EmptyState.jsx";
+import Button from "../../../components/ui/Button.jsx";
+import Input from "../../../components/ui/Input.jsx";
 import Loader from "../../../components/ui/Loader.jsx";
+import { PASS_STATUS } from "../../../constants/passStatus.js";
 import { useProfile } from "../../profile/hooks/useProfile.js";
-import { usePasses } from "../hooks/usePasses.js";
+import { useCancelPass, usePasses } from "../hooks/usePasses.js";
 import PassCard from "./PassCard.jsx";
 
+const STATUS_OPTIONS = [
+  { value: "", label: "All statuses" },
+  { value: PASS_STATUS.GENERATED, label: "Generated" },
+  { value: PASS_STATUS.OUT, label: "Out" },
+  { value: PASS_STATUS.OVERDUE, label: "Overdue" },
+  { value: PASS_STATUS.RETURNED, label: "Returned" },
+  { value: PASS_STATUS.EXPIRED, label: "Expired" },
+  { value: PASS_STATUS.CANCELLED, label: "Cancelled" },
+];
+
+function startOfDayISO(dateValue) {
+  return dateValue ? new Date(`${dateValue}T00:00:00`).toISOString() : undefined;
+}
+
+function endOfDayISO(dateValue) {
+  return dateValue ? new Date(`${dateValue}T23:59:59`).toISOString() : undefined;
+}
+
 export default function PassHistory() {
-  const { data, isLoading, isError } = usePasses();
+  const [statusFilter, setStatusFilter] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [page, setPage] = useState(1);
+  const [passToCancel, setPassToCancel] = useState(null);
+
+  const filters = {
+    ...(statusFilter ? { status: statusFilter } : {}),
+    ...(fromDate ? { from: startOfDayISO(fromDate) } : {}),
+    ...(toDate ? { to: endOfDayISO(toDate) } : {}),
+    page,
+    limit: 20,
+  };
+
+  const { data, isLoading, isError, refetch } = usePasses(filters);
   const { data: profileData } = useProfile();
   const student = profileData?.profile;
-  if (isLoading) return <Loader label="Loading passes..." />;
-  if (isError)
-    return <EmptyState title="Passes could not be loaded" description="Please try again later." />;
-  const passes = Array.isArray(data) ? data : data?.passes || [];
-  if (!passes.length)
-    return (
-      <EmptyState
-        title="No gate passes yet"
-        description="Your submitted requests will show up here."
-      />
-    );
+  const cancelPass = useCancelPass();
+
+  const passes = data?.passes || [];
+  const pagination = data?.pagination;
+  const hasActiveFilters = Boolean(statusFilter || fromDate || toDate);
+
+  function handleStatusChange(event) {
+    setStatusFilter(event.target.value);
+    setPage(1);
+  }
+
+  function handleFromChange(event) {
+    setFromDate(event.target.value);
+    setPage(1);
+  }
+
+  function handleToChange(event) {
+    setToDate(event.target.value);
+    setPage(1);
+  }
+
+  function clearFilters() {
+    setStatusFilter("");
+    setFromDate("");
+    setToDate("");
+    setPage(1);
+  }
+
+  async function confirmCancel() {
+    if (!passToCancel) return;
+
+    try {
+      await cancelPass.mutateAsync(passToCancel.id);
+      toast.success("Gate pass cancelled.");
+    } catch (error) {
+      toast.error(error.response?.data?.error?.message || "Could not cancel this gate pass.");
+    } finally {
+      setPassToCancel(null);
+    }
+  }
+
   return (
     <div className="stack">
-      {passes.map((pass) => (
-        <PassCard key={pass._id || pass.id} pass={pass} student={student} />
-      ))}
+      <div className="form-stack card">
+        <div className="field">
+          <label htmlFor="pass-status-filter">Status</label>
+          <select
+            id="pass-status-filter"
+            className="input"
+            value={statusFilter}
+            onChange={handleStatusChange}
+          >
+            {STATUS_OPTIONS.map((option) => (
+              <option key={option.value || "all"} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <Input label="From date" type="date" value={fromDate} onChange={handleFromChange} />
+        <Input label="To date" type="date" value={toDate} onChange={handleToChange} />
+        {hasActiveFilters && (
+          <Button type="button" variant="secondary" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        )}
+      </div>
+
+      {isLoading ? (
+        <Loader label="Loading passes..." />
+      ) : isError ? (
+        <EmptyState
+          title="Passes could not be loaded"
+          description="Please try again later."
+          action={
+            <Button variant="secondary" onClick={() => refetch()}>
+              Try again
+            </Button>
+          }
+        />
+      ) : !passes.length ? (
+        <EmptyState
+          title={hasActiveFilters ? "No passes match these filters" : "No gate passes yet"}
+          description={
+            hasActiveFilters
+              ? "Try a different status or date range."
+              : "Your submitted requests will show up here."
+          }
+        />
+      ) : (
+        <>
+          <div className="stack">
+            {passes.map((pass) => (
+              <PassCard
+                key={pass._id || pass.id}
+                pass={pass}
+                student={student}
+                onCancel={setPassToCancel}
+                cancelDisabled={cancelPass.isPending}
+              />
+            ))}
+          </div>
+
+          {pagination && pagination.totalPages > 1 && (
+            <div className="row-between">
+              <Button
+                variant="secondary"
+                disabled={page <= 1}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+              >
+                Previous page
+              </Button>
+              <span>
+                Page {pagination.page} of {pagination.totalPages}
+              </span>
+              <Button
+                variant="secondary"
+                disabled={page >= pagination.totalPages}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                Next page
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(passToCancel)}
+        title="Cancel this gate pass?"
+        message="The QR code will stop working and this cannot be undone."
+        onCancel={() => setPassToCancel(null)}
+        onConfirm={confirmCancel}
+      />
     </div>
   );
 }

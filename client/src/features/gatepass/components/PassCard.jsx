@@ -1,4 +1,5 @@
 import StatusBadge from "../../../components/ui/StatusBadge.jsx";
+import Button from "../../../components/ui/Button.jsx";
 import { formatDate } from "../../../utils/formatDate.js";
 import QrView from "./QrView.jsx";
 
@@ -13,7 +14,7 @@ function getInitials(name) {
     .join("");
 }
 
-export default function PassCard({ pass, qrToken, student }) {
+export default function PassCard({ pass, qrToken, student, onCancel, cancelDisabled }) {
   const displayName = student?.fullName || student?.name || "";
   const photoUrl = student?.photoUrl || "";
   const isDisabled = DISABLED_STATUSES.has(String(pass.status || "").toUpperCase());
@@ -44,6 +45,11 @@ export default function PassCard({ pass, qrToken, student }) {
       </div>
       <StatusBadge status={pass.status} />
       {qrToken && <QrView value={qrToken} />}
+      {onCancel && String(pass.status || "").toUpperCase() === "GENERATED" && (
+        <Button variant="secondary" onClick={() => onCancel(pass)} disabled={cancelDisabled}>
+          Cancel pass
+        </Button>
+      )}
     </article>
   );
 }
