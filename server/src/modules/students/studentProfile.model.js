@@ -14,6 +14,7 @@ const livePhotoSchema = new mongoose.Schema(
   {
     url: { type: String, trim: true, default: "" },
     publicId: { type: String, trim: true, default: "" },
+    format: { type: String, trim: true, default: "" },
     capturedAt: { type: Date, default: null },
   },
   { _id: false },
@@ -23,6 +24,7 @@ const hostelCertificateSchema = new mongoose.Schema(
   {
     url: { type: String, trim: true, default: "" },
     publicId: { type: String, trim: true, default: "" },
+    format: { type: String, trim: true, default: "" },
     mimeType: { type: String, trim: true, default: "" },
     uploadedAt: { type: Date, default: null },
   },
