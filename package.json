@@ -9,6 +9,7 @@
     "lint": "npm --prefix server run lint && npm --prefix client run lint",
     "test": "npm --prefix server test && npm --prefix client test",
     "build": "npm --prefix client run build",
+    "smoke": "node scripts/smoke-test.mjs",
     "format": "prettier --write \"**/*.{js,jsx,json,md,css,yml}\""
   },
   "lint-staged": {
