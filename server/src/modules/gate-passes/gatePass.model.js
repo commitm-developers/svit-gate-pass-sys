@@ -5,7 +5,10 @@ function sanitizeGatePass(_doc, ret) {
   ret.id = String(ret._id);
   delete ret._id;
   delete ret.__v;
-  if (ret.student) {
+  // Unpopulated ObjectId -> string id. A populated student is already
+  // a serialized object (User's own transform strips passwordHash);
+  // String() on it would produce "[object Object]".
+  if (ret.student instanceof mongoose.Types.ObjectId) {
     ret.student = String(ret.student);
   }
   return ret;

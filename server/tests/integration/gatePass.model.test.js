@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import { connectDatabase, disconnectDatabase } from "../../src/config/database.js";
 import { ERROR_CODES } from "../../src/constants/errorCodes.js";
 import { PASS_STATUSES } from "../../src/constants/passStatus.js";
+import { User } from "../../src/modules/auth/user.model.js";
 import { GatePass } from "../../src/modules/gate-passes/gatePass.model.js";
 import { PassCounter } from "../../src/modules/gate-passes/passCounter.model.js";
 import {
@@ -24,11 +25,13 @@ describe("GatePass model, pass numbers, and state machine", () => {
     await connectDatabase(mongoServer.getUri());
     await GatePass.syncIndexes();
     await PassCounter.syncIndexes();
+    await User.syncIndexes();
   }, 180_000);
 
   afterEach(async () => {
     await GatePass.deleteMany({});
     await PassCounter.deleteMany({});
+    await User.deleteMany({});
   });
 
   afterAll(async () => {
@@ -74,6 +77,21 @@ describe("GatePass model, pass numbers, and state machine", () => {
       expect(json.id).toBeDefined();
       expect(json._id).toBeUndefined();
       expect(json.student).toBe(String(studentId));
+    });
+
+    it("serializes a populated student as an object, not a string", async () => {
+      const student = await User.create({
+        username: "populated_student",
+        email: "populated@svit.edu.in",
+        passwordHash: "test-hash-not-a-real-hash",
+      });
+      const pass = await GatePass.create({ passNumber: "GP-2601-0099", student: student.id });
+
+      const populated = await GatePass.findById(pass.id).populate("student");
+
+      const json = populated.toJSON();
+      expect(json.student).toMatchObject({ id: student.id, username: "populated_student" });
+      expect(json.student.passwordHash).toBeUndefined();
     });
 
     it("rejects a duplicate pass number", async () => {

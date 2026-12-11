@@ -3,6 +3,9 @@
 // at least 4 digits (sequences above 9999 simply grow longer).
 
 export function passNumberMonthKey(date) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+    throw new RangeError(`Pass date must be a valid Date, got ${date}`);
+  }
   const year = String(date.getFullYear()).slice(-2).padStart(2, "0");
   const month = String(date.getMonth() + 1).padStart(2, "0");
   return `${year}${month}`;

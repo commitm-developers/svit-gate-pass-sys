@@ -20,6 +20,12 @@ describe("formatPassNumber", () => {
     expect(formatPassNumber(new Date(2026, 0, 15), 10000)).toBe("GP-2601-10000");
   });
 
+  it("rejects invalid dates instead of formatting garbage", () => {
+    expect(() => passNumberMonthKey(new Date("not-a-date"))).toThrow(RangeError);
+    expect(() => passNumberMonthKey("2026-01-15")).toThrow(RangeError);
+    expect(() => formatPassNumber(new Date("not-a-date"), 1)).toThrow(RangeError);
+  });
+
   it("rejects sequences that are not positive integers", () => {
     const date = new Date(2026, 0, 15);
     expect(() => formatPassNumber(date, 0)).toThrow(RangeError);

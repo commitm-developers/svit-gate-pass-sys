@@ -9,11 +9,26 @@ import { PassCounter } from "./passCounter.model.js";
 export async function generatePassNumber(date = new Date()) {
   const monthKey = passNumberMonthKey(date);
 
-  const counter = await PassCounter.findOneAndUpdate(
-    { monthKey },
-    { $inc: { sequence: 1 } },
-    { upsert: true, new: true, setDefaultsOnInsert: true },
-  );
+  let counter;
+  try {
+    counter = await PassCounter.findOneAndUpdate(
+      { monthKey },
+      { $inc: { sequence: 1 } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+  } catch (error) {
+    // Two concurrent first-of-month upserts can both try to insert the
+    // counter document; the loser gets a duplicate-key error. The
+    // winner's document exists now, so retry as a plain $inc update.
+    if (!error || error.code !== 11000) {
+      throw error;
+    }
+    counter = await PassCounter.findOneAndUpdate(
+      { monthKey },
+      { $inc: { sequence: 1 } },
+      { new: true },
+    );
+  }
 
   return formatPassNumber(date, counter.sequence);
 }
