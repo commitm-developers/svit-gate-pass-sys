@@ -78,4 +78,28 @@ describe("CameraCapture", () => {
       expect(screen.getByRole("alert")).toHaveTextContent(/permission was denied/i);
     });
   });
+
+  it("shows feedback instead of silently doing nothing when the camera is not ready", async () => {
+    const stopTrack = vi.fn();
+    const fakeStream = { getTracks: () => [{ stop: stopTrack }] };
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: { getUserMedia: vi.fn().mockResolvedValue(fakeStream) },
+      configurable: true,
+    });
+
+    const onCapture = vi.fn();
+    render(<CameraCapture onCapture={onCapture} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /open camera/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /capture photo/i })).toBeInTheDocument();
+    });
+
+    // jsdom videos report 0 dimensions until metadata loads: the
+    // camera is streaming but not ready to capture yet.
+    fireEvent.click(screen.getByRole("button", { name: /capture photo/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/still starting/i);
+    expect(onCapture).not.toHaveBeenCalled();
+  });
 });

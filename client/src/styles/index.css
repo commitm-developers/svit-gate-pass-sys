@@ -323,6 +323,12 @@ p {
   align-items: center;
   gap: 1rem;
 }
+.pass-card {
+  flex-wrap: wrap;
+}
+.status-progress {
+  flex-basis: 100%;
+}
 .pass-card h3 {
   margin-bottom: 0.3rem;
 }
@@ -427,6 +433,25 @@ td {
 .step-active span {
   background: var(--brand);
   color: white;
+}
+.step-overdue span {
+  background: #f97316;
+  color: white;
+}
+.status-progress-note {
+  margin: 0.35rem 0 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.status-progress-overdue {
+  color: #9a3412;
+}
+.status-progress-expired,
+.status-progress-unknown {
+  color: #64748b;
+}
+.status-progress-cancelled {
+  color: #991b1b;
 }
 .profile-panel {
   max-width: 760px;
