@@ -9,6 +9,15 @@ export const PASS_STATUSES = Object.freeze({
 
 export const PASS_STATUS_VALUES = Object.freeze(Object.values(PASS_STATUSES));
 
+// Statuses that count as "active" for the one-active-pass rule
+// (GP-BE-02): a student with a pass in any of these cannot create
+// another until it is RETURNED, EXPIRED, or CANCELLED.
+export const ACTIVE_PASS_STATUSES = Object.freeze([
+  PASS_STATUSES.GENERATED,
+  PASS_STATUSES.OUT,
+  PASS_STATUSES.OVERDUE,
+]);
+
 // Terminal statuses have no outgoing transitions.
 export const TERMINAL_PASS_STATUSES = Object.freeze([
   PASS_STATUSES.RETURNED,
