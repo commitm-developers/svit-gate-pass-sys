@@ -64,7 +64,8 @@ describe("PassCard", () => {
     expect(screen.getByText(/GP-2601-0001/)).toBeInTheDocument();
     expect(screen.getByText(/home visit/i)).toBeInTheDocument();
     expect(screen.getByText(/expected return/i)).toBeInTheDocument();
-    expect(screen.getByText(/generated/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/generated/i).length).toBeGreaterThan(0);
+    expect(screen.getByRole("list", { name: /gate pass status: generated/i })).toBeInTheDocument();
 
     const qrImage = await screen.findByAltText(/gate pass qr code/i);
     expect(qrImage).toHaveAttribute("src", "data:image/png;base64,QRDATA");

@@ -3,7 +3,7 @@ import { ERROR_CODES } from "../../constants/errorCodes.js";
 import { PASS_STATUSES } from "../../constants/passStatus.js";
 import { AppError } from "../../utils/AppError.js";
 import { User } from "../auth/user.model.js";
-import { StudentProfile } from "../profile/studentProfile.model.js";
+import { StudentProfile } from "../students/studentProfile.model.js";
 import { GatePass } from "./gatePass.model.js";
 import { transitionPassStatusAtomically } from "./passStateMachine.service.js";
 import { verifyQrToken } from "./qr.service.js";
@@ -69,11 +69,11 @@ export async function verifyPassForScan({ code }) {
       name: studentDoc.name || "",
       email: studentDoc.email || "",
       username: studentDoc.username || "",
-      photoUrl: profile?.photoUrl || "",
-      roomNo: profile?.roomNo || "",
-      hostelName: profile?.hostelName || "",
-      enrollmentNo: profile?.enrollmentNo || "",
-      branch: profile?.branch || "",
+      photoUrl: profile?.livePhoto?.url || "",
+      roomNo: profile?.roomNumber || "",
+      hostelName: profile?.hostelBlock || "",
+      enrollmentNo: profile?.enrollmentNumber || "",
+      branch: profile?.department || "",
     },
     // Flat mirrors of the pass fields for the current scanner card
     // (SCAN-FE-02 will consume the nested pass/student objects).

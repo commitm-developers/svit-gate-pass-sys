@@ -16,8 +16,7 @@ import { createGatePass } from "../../src/modules/gate-passes/gatePass.service.j
 import { PassCounter } from "../../src/modules/gate-passes/passCounter.model.js";
 import { signQrToken } from "../../src/modules/gate-passes/qr.service.js";
 import { transitionPassStatus } from "../../src/modules/gate-passes/passStateMachine.service.js";
-import { StudentProfile } from "../../src/modules/profile/studentProfile.model.js";
-import { updateStudentProfile } from "../../src/modules/profile/profile.service.js";
+import { StudentProfile } from "../../src/modules/students/studentProfile.model.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -66,16 +65,20 @@ describe("POST /api/v1/gate-passes/verify", () => {
 
   async function createStudentWithProfile() {
     const student = await createUserCookie();
-    await updateStudentProfile(student.user.id, {
+    await StudentProfile.create({
+      user: student.user.id,
       fullName: "Aarav Patel",
-      dateOfBirth: new Date(2004, 4, 17),
       phone: "9876543210",
-      enrollmentNo: "22CS001",
-      branch: "Computer Science",
-      hostelName: "Boys Hostel A",
-      roomNo: "214",
-      photoUrl: "https://example.com/photo.jpg",
-      certificateUrl: "https://example.com/certificate.pdf",
+      parentPhone: "9123456780",
+      permanentAddress: "123 MG Road",
+      enrollmentNumber: "22CS001",
+      department: "Computer Science",
+      year: 3,
+      hostelBlock: "Boys Hostel A",
+      roomNumber: "214",
+      parentName: "Patel Parent",
+      livePhoto: { url: "https://example.com/photo.jpg" },
+      hostelCertificate: { url: "https://example.com/certificate.pdf" },
     });
     return student;
   }
