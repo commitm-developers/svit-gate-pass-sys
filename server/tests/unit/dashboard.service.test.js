@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
   buildCurrentlyOutList,
   buildDashboardSummary,
+  buildGatePassExportFilter,
+  formatGatePassCsvRow,
   getStudentStats,
 } from "../../src/modules/dashboard/dashboard.service.js";
 
@@ -290,5 +292,61 @@ describe("buildCurrentlyOutList", () => {
       outCount: 0,
       students: [],
     });
+  });
+});
+
+describe("buildGatePassExportFilter", () => {
+  it("returns an empty filter when no params are given", () => {
+    expect(buildGatePassExportFilter({})).toEqual({});
+    expect(buildGatePassExportFilter()).toEqual({});
+  });
+
+  it("builds an IST-inclusive date range on createdAt and normalizes status", () => {
+    const filter = buildGatePassExportFilter({
+      from: "2026-01-10",
+      to: "2026-01-12",
+      status: "out",
+    });
+
+    expect(filter.status).toBe("OUT");
+    expect(filter.createdAt.$gte.toISOString()).toBe("2026-01-09T18:30:00.000Z");
+    expect(filter.createdAt.$lt.toISOString()).toBe("2026-01-12T18:30:00.000Z");
+  });
+
+  it("supports one-sided ranges", () => {
+    expect(buildGatePassExportFilter({ from: "2026-01-10" }).createdAt.$lt).toBeUndefined();
+    expect(buildGatePassExportFilter({ to: "2026-01-10" }).createdAt.$gte).toBeUndefined();
+  });
+
+  it("rejects invalid dates, reversed ranges and unknown statuses", () => {
+    expect(() => buildGatePassExportFilter({ from: "10-01-2026" })).toThrow(/YYYY-MM-DD/);
+    expect(() => buildGatePassExportFilter({ to: "2026-02-30" })).toThrow(/not a real date/);
+    expect(() => buildGatePassExportFilter({ from: "2026-01-12", to: "2026-01-10" })).toThrow(
+      /on or before/,
+    );
+    expect(() => buildGatePassExportFilter({ status: "BOGUS" })).toThrow(/status must be one of/);
+  });
+});
+
+describe("formatGatePassCsvRow", () => {
+  it("escapes commas, quotes and newlines and renders dates/nulls", () => {
+    const row = formatGatePassCsvRow({
+      passNumber: "GP-2601-0001",
+      student: "student-1",
+      purpose: 'Home, "urgent"\nvisit',
+      status: "OUT",
+      validFrom: ist("2026-01-15T09:00:00+05:30"),
+      expectedReturnAt: ist("2026-01-15T18:00:00+05:30"),
+      validTo: null,
+      actualOutAt: ist("2026-01-15T09:05:00+05:30"),
+      outAt: null,
+      returnedAt: null,
+      createdAt: ist("2026-01-15T08:00:00+05:30"),
+    });
+
+    expect(row).toContain('"Home, ""urgent""\nvisit"');
+    expect(row).toContain("2026-01-15T03:30:00.000Z");
+    expect(row.startsWith("GP-2601-0001,student-1,")).toBe(true);
+    expect(row).not.toContain("undefined");
   });
 });

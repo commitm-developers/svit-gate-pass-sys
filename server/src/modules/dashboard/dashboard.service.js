@@ -1,9 +1,12 @@
+import { once } from "node:events";
 import { env } from "../../config/env.js";
+import { ERROR_CODES } from "../../constants/errorCodes.js";
 import { ROLES } from "../../constants/roles.js";
 import { User } from "../auth/user.model.js";
 import { GatePass } from "../gate-passes/gatePass.model.js";
-import { PASS_STATUSES } from "../../constants/passStatus.js";
+import { PASS_STATUSES, PASS_STATUS_VALUES } from "../../constants/passStatus.js";
 import { StudentProfile } from "../students/studentProfile.model.js";
+import { AppError } from "../../utils/AppError.js";
 
 const IST_TIME_ZONE = "Asia/Kolkata";
 const WEEK_DAYS = 7;
@@ -280,6 +283,106 @@ export async function getCurrentlyOutList() {
     usersById: new Map(users.map((user) => [String(user._id), user])),
     profilesByUser: new Map(profiles.map((profile) => [String(profile.user), profile])),
   });
+}
+
+const EXPORT_DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseExportDateKey(value, fieldName) {
+  if (!EXPORT_DATE_KEY_PATTERN.test(value)) {
+    throw new AppError(400, ERROR_CODES.INVALID_VALUE, `${fieldName} must be a YYYY-MM-DD date`);
+  }
+
+  const [year, month, day] = value.split("-").map(Number);
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (
+    probe.getUTCFullYear() !== year ||
+    probe.getUTCMonth() !== month - 1 ||
+    probe.getUTCDate() !== day
+  ) {
+    throw new AppError(400, ERROR_CODES.INVALID_VALUE, `${fieldName} is not a real date`);
+  }
+
+  return value;
+}
+
+// Builds the Mongo filter for the CSV export (DASH-BE-04). `from` and
+// `to` are IST calendar dates applied to createdAt with `to`
+// inclusive (implemented as < next IST day); either side may be
+// omitted. `status` must be a known pass status when given.
+export function buildGatePassExportFilter({ from, to, status } = {}) {
+  const filter = {};
+
+  if (status) {
+    const normalizedStatus = String(status).toUpperCase();
+    if (!PASS_STATUS_VALUES.includes(normalizedStatus)) {
+      throw new AppError(
+        400,
+        ERROR_CODES.INVALID_VALUE,
+        `status must be one of: ${PASS_STATUS_VALUES.join(", ")}`,
+      );
+    }
+    filter.status = normalizedStatus;
+  }
+
+  const fromKey = from ? parseExportDateKey(String(from), "from") : null;
+  const toKey = to ? parseExportDateKey(String(to), "to") : null;
+
+  if (fromKey && toKey && fromKey > toKey) {
+    throw new AppError(400, ERROR_CODES.INVALID_VALUE, "from must be on or before to");
+  }
+
+  if (fromKey || toKey) {
+    filter.createdAt = {};
+    if (fromKey) filter.createdAt.$gte = istDayStartInstant(fromKey);
+    if (toKey) filter.createdAt.$lt = istDayStartInstant(addDaysToDateKey(toKey, 1));
+  }
+
+  return filter;
+}
+
+export const GATE_PASS_CSV_HEADERS = Object.freeze([
+  "passNumber",
+  "student",
+  "purpose",
+  "status",
+  "validFrom",
+  "expectedReturnAt",
+  "validTo",
+  "actualOutAt",
+  "outAt",
+  "returnedAt",
+  "createdAt",
+]);
+
+function escapeCsvValue(value) {
+  if (value === null || value === undefined) return "";
+  const text = value instanceof Date ? value.toISOString() : String(value);
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+export function formatGatePassCsvRow(pass) {
+  return GATE_PASS_CSV_HEADERS.map((header) =>
+    escapeCsvValue(header === "student" ? pass.student : pass[header]),
+  ).join(",");
+}
+
+// Streams matching passes as CSV via a Mongoose cursor so large
+// ranges never load into memory; honors writable backpressure.
+export async function streamGatePassExportCsv(filter, writable) {
+  writable.write(`${GATE_PASS_CSV_HEADERS.join(",")}\r\n`);
+
+  const cursor = GatePass.find(filter)
+    .select(GATE_PASS_CSV_HEADERS.join(" "))
+    .sort({ createdAt: 1 })
+    .cursor();
+
+  for await (const pass of cursor) {
+    if (!writable.write(`${formatGatePassCsvRow(pass)}\r\n`)) {
+      await once(writable, "drain");
+    }
+  }
+
+  writable.end();
 }
 
 export async function getStudentStatsForUser(userId, { now = new Date() } = {}) {
