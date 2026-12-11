@@ -515,6 +515,55 @@ td {
   background: repeating-linear-gradient(to bottom, #fff, #fff 43px, #eef2f7 44px);
   color: #64748b;
 }
+.chart-empty {
+  color: #64748b;
+  text-align: center;
+  padding: 1.5rem 0;
+}
+.series-chart {
+  margin-top: 1rem;
+}
+.series-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 140px;
+  border-bottom: 1px solid var(--line);
+}
+.series-col {
+  flex: 1 0 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+.series-count {
+  font-size: 0.7rem;
+  color: #334155;
+  line-height: 1.2;
+}
+.series-bar {
+  width: 72%;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--brand);
+}
+.series-labels {
+  display: flex;
+  gap: 2px;
+  margin-top: 0.4rem;
+}
+.series-label {
+  flex: 1 0 0;
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  font-size: 0.68rem;
+  color: #64748b;
+  white-space: nowrap;
+}
 .inline-form {
   display: flex;
   align-items: end;
