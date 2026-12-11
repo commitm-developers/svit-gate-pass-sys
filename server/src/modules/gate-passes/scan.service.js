@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { env } from "../../config/env.js";
 import { ERROR_CODES } from "../../constants/errorCodes.js";
 import { PASS_STATUSES } from "../../constants/passStatus.js";
 import { AppError } from "../../utils/AppError.js";
@@ -129,4 +130,69 @@ export async function confirmExitForScan({ code, guardId }) {
     status: updated.status,
     allowedAction: "entry",
   };
+}
+
+// Confirm entry (SCAN-BE-03): re-verify the token, then move the pass
+// OUT/OVERDUE -> RETURNED with a single atomic update stamping
+// actualInAt, the confirming guard, and isLate (actual entry after
+// expectedReturnAt + grace). Afterwards the same token is rejected
+// by verify as PASS_ALREADY_USED. If the status flips between verify
+// and confirm (e.g. the cron flags OVERDUE at the deadline), one
+// retry re-reads the status and confirms against the fresh one.
+export async function confirmEntryForScan({ code, guardId, now = new Date() }) {
+  const card = await verifyPassForScan({ code });
+
+  if (card.allowedAction !== "entry") {
+    throw new AppError(409, ERROR_CODES.INVALID_STATUS_TRANSITION, "Gate pass has not exited yet");
+  }
+
+  const expectedReturnAt = card.pass.expectedReturnAt ? new Date(card.pass.expectedReturnAt) : null;
+  const isLate =
+    expectedReturnAt !== null &&
+    now.getTime() > expectedReturnAt.getTime() + env.passOverdueGraceMs;
+
+  let expectedStatus = card.status;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const updated = await transitionPassStatusAtomically(
+        card.pass.id,
+        expectedStatus,
+        PASS_STATUSES.RETURNED,
+        { now, extraFields: { actualInAt: now, enteredBy: guardId, isLate } },
+      );
+      return {
+        ...card,
+        pass: updated.toJSON(),
+        status: updated.status,
+        allowedAction: null,
+        isLate: updated.isLate,
+      };
+    } catch (error) {
+      if (error?.code !== ERROR_CODES.INVALID_STATUS_TRANSITION || attempt === 1) {
+        throw error;
+      }
+
+      const current = await GatePass.findById(card.pass.id).select("status").lean();
+      if (!current) {
+        throw new AppError(404, ERROR_CODES.NOT_FOUND, "Gate pass not found");
+      }
+      if (current.status === PASS_STATUSES.RETURNED) {
+        throw new AppError(
+          409,
+          ERROR_CODES.PASS_ALREADY_USED,
+          "This gate pass has already been used",
+        );
+      }
+      if (current.status === PASS_STATUSES.EXPIRED) {
+        throw new AppError(409, ERROR_CODES.PASS_EXPIRED, "This gate pass has expired");
+      }
+      if (current.status === PASS_STATUSES.CANCELLED) {
+        throw new AppError(409, ERROR_CODES.PASS_CANCELLED, "This gate pass has been cancelled");
+      }
+      expectedStatus = current.status;
+    }
+  }
+
+  // Unreachable: the second attempt either returns or throws above.
+  throw new AppError(409, ERROR_CODES.INVALID_STATUS_TRANSITION, "Gate pass status changed");
 }
