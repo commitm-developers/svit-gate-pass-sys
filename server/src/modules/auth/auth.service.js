@@ -41,6 +41,11 @@ export function getAuthCookieOptions({ isProduction = env.isProduction, maxAge }
   };
 }
 
+export function clearAuthCookie(res) {
+  const { maxAge, ...options } = getAuthCookieOptions();
+  res.clearCookie(AUTH_COOKIE_NAME, options);
+}
+
 export async function registerStudent({ username, email, password, name }) {
   const existing = await User.findOne({ $or: [{ email }, { username }] })
     .select("email username")
