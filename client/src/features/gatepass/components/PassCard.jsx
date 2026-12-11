@@ -1,6 +1,7 @@
 import StatusBadge from "../../../components/ui/StatusBadge.jsx";
 import { formatDate } from "../../../utils/formatDate.js";
 import QrView from "./QrView.jsx";
+import StatusProgress from "./StatusProgress.jsx";
 
 const DISABLED_STATUSES = new Set(["EXPIRED", "CANCELLED"]);
 
@@ -15,7 +16,7 @@ function getInitials(name) {
 
 export default function PassCard({ pass, qrToken, student }) {
   const displayName = student?.fullName || student?.name || "";
-  const photoUrl = student?.photoUrl || "";
+  const photoUrl = student?.photoUrl || student?.livePhoto?.url || "";
   const isDisabled = DISABLED_STATUSES.has(String(pass.status || "").toUpperCase());
   const initials = getInitials(displayName);
 
@@ -43,6 +44,7 @@ export default function PassCard({ pass, qrToken, student }) {
         </div>
       </div>
       <StatusBadge status={pass.status} />
+      <StatusProgress status={pass.status} />
       {qrToken && <QrView value={qrToken} />}
     </article>
   );

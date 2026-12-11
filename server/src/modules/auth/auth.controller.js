@@ -1,5 +1,6 @@
 import {
   AUTH_COOKIE_NAME,
+  clearAuthCookie,
   getAuthCookieOptions,
   loginUser,
   registerStudent,
@@ -20,5 +21,20 @@ export async function login(req, res) {
   res.status(200).json({
     success: true,
     data: { user },
+  });
+}
+
+export async function getMe(req, res) {
+  res.status(200).json({
+    success: true,
+    data: { user: req.user },
+  });
+}
+
+export async function logout(_req, res) {
+  clearAuthCookie(res);
+  res.status(200).json({
+    success: true,
+    data: {},
   });
 }
