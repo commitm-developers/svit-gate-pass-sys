@@ -1,10 +1,13 @@
 import { env } from "./config/env.js";
 import app from "./app.js";
 import { connectDatabase, disconnectDatabase } from "./config/database.js";
+import { startPassExpiryJob } from "./jobs/passExpiry.job.js";
 import { logger } from "./utils/logger.js";
 
 const startServer = async () => {
   await connectDatabase();
+
+  const passExpiryJob = startPassExpiryJob();
 
   const server = app.listen(env.port, () => {
     logger.info(`Server listening on port ${env.port} (${env.nodeEnv})`);
@@ -12,6 +15,7 @@ const startServer = async () => {
 
   const shutdown = (signal) => {
     logger.info(`${signal} received; shutting down`);
+    passExpiryJob.stop();
     server.close(async (error) => {
       if (error) {
         logger.error({ err: error }, "Failed to close the HTTP server");

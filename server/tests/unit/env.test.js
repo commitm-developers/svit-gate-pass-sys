@@ -19,6 +19,8 @@ describe("parseEnv", () => {
     expect(result.data.AUTH_LOGIN_RATE_LIMIT_MAX).toBe(10);
     expect(result.data.AUTH_REGISTER_RATE_LIMIT_WINDOW_MS).toBe(3_600_000);
     expect(result.data.AUTH_REGISTER_RATE_LIMIT_MAX).toBe(5);
+    expect(result.data.PASS_EXPIRY_INTERVAL_MS).toBe(60_000);
+    expect(result.data.PASS_OVERDUE_GRACE_MS).toBe(1_800_000);
   });
 
   it("parses custom auth rate-limit configuration values", () => {
@@ -34,6 +36,22 @@ describe("parseEnv", () => {
     expect(result.data.AUTH_LOGIN_RATE_LIMIT_MAX).toBe(20);
     expect(result.data.AUTH_REGISTER_RATE_LIMIT_WINDOW_MS).toBe(120_000);
     expect(result.data.AUTH_REGISTER_RATE_LIMIT_MAX).toBe(3);
+  });
+
+  it("parses custom pass expiry settings and treats empty values as defaults", () => {
+    const custom = parseEnv({
+      ...valid,
+      PASS_EXPIRY_INTERVAL_MS: "5000",
+      PASS_OVERDUE_GRACE_MS: "0",
+    });
+    expect(custom.ok).toBe(true);
+    expect(custom.data.PASS_EXPIRY_INTERVAL_MS).toBe(5000);
+    expect(custom.data.PASS_OVERDUE_GRACE_MS).toBe(0);
+
+    const empty = parseEnv({ ...valid, PASS_EXPIRY_INTERVAL_MS: "", PASS_OVERDUE_GRACE_MS: "" });
+    expect(empty.ok).toBe(true);
+    expect(empty.data.PASS_EXPIRY_INTERVAL_MS).toBe(60_000);
+    expect(empty.data.PASS_OVERDUE_GRACE_MS).toBe(1_800_000);
   });
 
   it("converts PORT to a number", () => {

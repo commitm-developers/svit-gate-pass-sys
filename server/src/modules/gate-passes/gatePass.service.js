@@ -35,7 +35,13 @@ export async function generatePassNumber(date = new Date()) {
 
 // Convenience used by the create-pass API (GP-BE-02): build and save a
 // GENERATED pass with a freshly allocated pass number.
-export async function createGatePass({ student, purpose = "", validFrom = null, validTo = null }) {
+export async function createGatePass({
+  student,
+  purpose = "",
+  validFrom = null,
+  validTo = null,
+  expectedReturnAt = null,
+}) {
   // The pass number's month is the issue month (today), even when the
   // pass is created in advance for a future validFrom date.
   const passNumber = await generatePassNumber();
@@ -46,5 +52,6 @@ export async function createGatePass({ student, purpose = "", validFrom = null, 
     purpose,
     validFrom,
     validTo,
+    expectedReturnAt,
   });
 }

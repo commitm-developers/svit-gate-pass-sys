@@ -3,6 +3,11 @@ import { z } from "zod";
 
 const MONGO_URI_PATTERN = /^mongodb(\+srv)?:\/\//;
 
+// Optional numeric settings may be copied from .env.example as "KEY=".
+// Treat empty as unset so the schema default applies instead of
+// coercing "" to 0.
+const emptyToUndefined = (value) => (value === "" ? undefined : value);
+
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(5000),
@@ -31,6 +36,18 @@ const schema = z.object({
     .positive()
     .default(60 * 60 * 1000),
   AUTH_REGISTER_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
+  PASS_EXPIRY_INTERVAL_MS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().positive().default(60_000),
+  ),
+  PASS_OVERDUE_GRACE_MS: z.preprocess(
+    emptyToUndefined,
+    z.coerce
+      .number()
+      .int()
+      .min(0)
+      .default(30 * 60 * 1000),
+  ),
 });
 
 // Every variable the app reads. A test checks that .env.example lists all of them.
@@ -92,4 +109,6 @@ export const env = Object.freeze({
     registerWindowMs: data.AUTH_REGISTER_RATE_LIMIT_WINDOW_MS,
     registerMax: data.AUTH_REGISTER_RATE_LIMIT_MAX,
   }),
+  passExpiryIntervalMs: data.PASS_EXPIRY_INTERVAL_MS,
+  passOverdueGraceMs: data.PASS_OVERDUE_GRACE_MS,
 });
