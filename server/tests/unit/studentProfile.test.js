@@ -1,104 +1,111 @@
 import { describe, it, expect } from "vitest";
-import { updateProfileSchema } from "../../src/modules/profile/profile.validator.js";
 import {
-  computeIsComplete,
-  PROFILE_REQUIRED_FIELDS,
-} from "../../src/modules/profile/profile.service.js";
+  computeProfileCompletion,
+  getMissingProfileFields,
+} from "../../src/modules/students/student.service.js";
+import { updateProfileSchema } from "../../src/modules/students/student.validator.js";
 
-const completeProfile = {
+const completeProfileData = {
   fullName: "Aarav Patel",
-  dateOfBirth: new Date("2004-05-17"),
   phone: "9876543210",
-  enrollmentNo: "22CS001",
-  branch: "Computer Science",
-  hostelName: "Boys Hostel A",
-  roomNo: "214",
-  photoUrl: "https://example.com/photo.jpg",
-  certificateUrl: "https://example.com/certificate.pdf",
+  parentPhone: "9876543211",
+  permanentAddress: "12 MG Road, Vadodara, Gujarat",
+  enrollmentNumber: "SVIT2024CS001",
+  department: "Computer Engineering",
+  year: 3,
+  hostelBlock: "B",
+  roomNumber: "204",
+  parentName: "Rajesh Patel",
+  livePhoto: { url: "https://cdn.example.com/photo.jpg", publicId: "p1", capturedAt: new Date() },
+  hostelCertificate: {
+    url: "https://cdn.example.com/cert.pdf",
+    publicId: "c1",
+    mimeType: "application/pdf",
+    uploadedAt: new Date(),
+  },
 };
 
-describe("computeIsComplete", () => {
-  it("is false for a missing or empty profile", () => {
-    expect(computeIsComplete(null)).toBe(false);
-    expect(computeIsComplete({})).toBe(false);
-    expect(computeIsComplete({ fullName: "Aarav Patel" })).toBe(false);
-  });
-
-  it("is true when every required field has a value", () => {
-    expect(computeIsComplete(completeProfile)).toBe(true);
-  });
-
-  it("is false when any required field is blank or invalid", () => {
-    for (const field of PROFILE_REQUIRED_FIELDS) {
-      const broken = { ...completeProfile, [field]: "" };
-      expect(computeIsComplete(broken), field).toBe(false);
-    }
-    expect(computeIsComplete({ ...completeProfile, fullName: "   " })).toBe(false);
-    expect(computeIsComplete({ ...completeProfile, dateOfBirth: new Date("not-a-date") })).toBe(
-      false,
+describe("computeProfileCompletion", () => {
+  it("returns isComplete=false with all required fields missing for null profile", () => {
+    const result = computeProfileCompletion(null);
+    expect(result.isComplete).toBe(false);
+    expect(result.missingFields).toEqual(
+      expect.arrayContaining([
+        "fullName",
+        "phone",
+        "parentPhone",
+        "permanentAddress",
+        "enrollmentNumber",
+        "department",
+        "hostelBlock",
+        "roomNumber",
+        "parentName",
+        "year",
+        "livePhoto",
+        "hostelCertificate",
+      ]),
     );
   });
 
-  it("does not require the optional fields", () => {
-    expect(
-      computeIsComplete({
-        ...completeProfile,
-        city: "",
-        permanentAddress: "",
-        semester: undefined,
-      }),
-    ).toBe(true);
+  it("returns isComplete=false when documents (livePhoto / hostelCertificate) are missing", () => {
+    const partial = {
+      ...completeProfileData,
+      livePhoto: { url: "", publicId: "", capturedAt: null },
+      hostelCertificate: { url: "", publicId: "", mimeType: "", uploadedAt: null },
+    };
+    const result = computeProfileCompletion(partial);
+    expect(result.isComplete).toBe(false);
+    expect(result.missingFields).toEqual(["livePhoto", "hostelCertificate"]);
+  });
+
+  it("returns isComplete=false when any required text or year field is blank", () => {
+    const missingRoom = { ...completeProfileData, roomNumber: "   ", year: null };
+    const missing = getMissingProfileFields(missingRoom);
+    expect(missing).toEqual(["roomNumber", "year"]);
+  });
+
+  it("returns isComplete=true when all PRD text fields and documents are present", () => {
+    const result = computeProfileCompletion(completeProfileData);
+    expect(result.isComplete).toBe(true);
+    expect(result.missingFields).toEqual([]);
   });
 });
 
 describe("updateProfileSchema", () => {
-  it("accepts a partial update", () => {
-    const result = updateProfileSchema.safeParse({ fullName: "Aarav Patel", semester: "3" });
-    expect(result.success).toBe(true);
-    expect(result.data.fullName).toBe("Aarav Patel");
-    expect(result.data.semester).toBe(3);
+  it("normalizes enrollmentNumber to uppercase and trims strings", () => {
+    const parsed = updateProfileSchema.parse({
+      fullName: "  Aarav Patel  ",
+      enrollmentNumber: "  svit2024cs001 ",
+      year: "3",
+    });
+
+    expect(parsed).toEqual({
+      fullName: "Aarav Patel",
+      enrollmentNumber: "SVIT2024CS001",
+      year: 3,
+    });
   });
 
-  it("treats empty strings as unset (untouched form fields)", () => {
-    const result = updateProfileSchema.safeParse({ fullName: "", phone: "", semester: "" });
-    expect(result.success).toBe(true);
-    expect(result.data.fullName).toBeUndefined();
-    expect(result.data.phone).toBeUndefined();
-    expect(result.data.semester).toBeUndefined();
-  });
-
-  it("rejects an invalid phone number and pincode", () => {
-    expect(updateProfileSchema.safeParse({ phone: "123" }).success).toBe(false);
-    expect(updateProfileSchema.safeParse({ phone: "abcdefghij" }).success).toBe(false);
-    expect(updateProfileSchema.safeParse({ pincode: "1234" }).success).toBe(false);
-    expect(updateProfileSchema.safeParse({ pincode: "380015" }).success).toBe(true);
-  });
-
-  it("rejects a future date of birth and out-of-range semester", () => {
-    const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-    expect(updateProfileSchema.safeParse({ dateOfBirth: future }).success).toBe(false);
-    expect(updateProfileSchema.safeParse({ dateOfBirth: "2004-05-17" }).success).toBe(true);
-    expect(updateProfileSchema.safeParse({ semester: 0 }).success).toBe(false);
-    expect(updateProfileSchema.safeParse({ semester: 9 }).success).toBe(false);
-  });
-
-  it("normalizes gender case and rejects unknown values", () => {
-    const result = updateProfileSchema.safeParse({ gender: "Female" });
-    expect(result.success).toBe(true);
-    expect(result.data.gender).toBe("female");
-    expect(updateProfileSchema.safeParse({ gender: "unknown" }).success).toBe(false);
-  });
-
-  it("strips server-owned fields so clients cannot set them", () => {
-    const result = updateProfileSchema.safeParse({
+  it("strips server-controlled and read-only fields", () => {
+    const parsed = updateProfileSchema.parse({
       fullName: "Aarav Patel",
       isComplete: true,
+      username: "hacked_user",
+      email: "hacked@svit.edu.in",
       user: "507f1f77bcf86cd799439011",
-      _id: "507f1f77bcf86cd799439011",
     });
-    expect(result.success).toBe(true);
-    expect(result.data.isComplete).toBeUndefined();
-    expect(result.data.user).toBeUndefined();
-    expect(result.data._id).toBeUndefined();
+
+    expect(parsed).toEqual({ fullName: "Aarav Patel" });
+  });
+
+  it("rejects invalid phone numbers and identical phone/parentPhone", () => {
+    const badPhone = updateProfileSchema.safeParse({ phone: "12345" });
+    expect(badPhone.success).toBe(false);
+
+    const samePhones = updateProfileSchema.safeParse({
+      phone: "9876543210",
+      parentPhone: "9876543210",
+    });
+    expect(samePhones.success).toBe(false);
   });
 });

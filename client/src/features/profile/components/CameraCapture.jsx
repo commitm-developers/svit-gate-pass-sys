@@ -5,26 +5,35 @@ import { useCamera } from "../../../hooks/useCamera.js";
 export default function CameraCapture({ onCapture }) {
   const { videoRef, stream, error, isStarting, start, stop } = useCamera({ facingMode: "user" });
   const [capturedUrl, setCapturedUrl] = useState("");
+  const [captureError, setCaptureError] = useState("");
 
   function capture() {
     const video = videoRef.current;
-    if (!video?.videoWidth || !video?.videoHeight) return;
+    if (!video?.videoWidth || !video?.videoHeight) {
+      setCaptureError("Camera is still starting. Please wait a moment and try again.");
+      return;
+    }
 
     const canvas = document.createElement("canvas");
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
     const context = canvas.getContext("2d");
-    if (!context) return;
+    if (!context) {
+      setCaptureError("Could not capture the photo. Please try again.");
+      return;
+    }
 
     context.drawImage(video, 0, 0);
     const dataUrl = canvas.toDataURL("image/png");
+    setCaptureError("");
     setCapturedUrl(dataUrl);
     onCapture?.(dataUrl);
     stop();
   }
 
   function retake() {
+    setCaptureError("");
     setCapturedUrl("");
     start();
   }
@@ -36,9 +45,9 @@ export default function CameraCapture({ onCapture }) {
       ) : (
         <video ref={videoRef} playsInline muted autoPlay aria-label="Camera preview" />
       )}
-      {error && (
+      {(error || captureError) && (
         <p className="field-error" role="alert">
-          {error}
+          {error || captureError}
         </p>
       )}
       <div className="camera-actions">

@@ -1,0 +1,127 @@
+import mongoose from "mongoose";
+
+function sanitizeStudentProfile(_doc, ret) {
+  ret.id = String(ret._id);
+  delete ret._id;
+  delete ret.__v;
+  if (ret.user instanceof mongoose.Types.ObjectId) {
+    ret.user = String(ret.user);
+  }
+  return ret;
+}
+
+const livePhotoSchema = new mongoose.Schema(
+  {
+    url: { type: String, trim: true, default: "" },
+    publicId: { type: String, trim: true, default: "" },
+    capturedAt: { type: Date, default: null },
+  },
+  { _id: false },
+);
+
+const hostelCertificateSchema = new mongoose.Schema(
+  {
+    url: { type: String, trim: true, default: "" },
+    publicId: { type: String, trim: true, default: "" },
+    mimeType: { type: String, trim: true, default: "" },
+    uploadedAt: { type: Date, default: null },
+  },
+  { _id: false },
+);
+
+const studentProfileSchema = new mongoose.Schema(
+  {
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      unique: true,
+      index: true,
+    },
+    fullName: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: "",
+    },
+    phone: {
+      type: String,
+      trim: true,
+      maxlength: 20,
+      default: "",
+    },
+    parentPhone: {
+      type: String,
+      trim: true,
+      maxlength: 20,
+      default: "",
+    },
+    permanentAddress: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
+    },
+    enrollmentNumber: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      maxlength: 30,
+      default: undefined,
+    },
+    department: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: "",
+    },
+    year: {
+      type: Number,
+      min: 1,
+      max: 6,
+      default: null,
+    },
+    hostelBlock: {
+      type: String,
+      trim: true,
+      maxlength: 50,
+      default: "",
+    },
+    roomNumber: {
+      type: String,
+      trim: true,
+      maxlength: 20,
+      default: "",
+    },
+    parentName: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: "",
+    },
+    livePhoto: {
+      type: livePhotoSchema,
+      default: () => ({ url: "", publicId: "", capturedAt: null }),
+    },
+    hostelCertificate: {
+      type: hostelCertificateSchema,
+      default: () => ({ url: "", publicId: "", mimeType: "", uploadedAt: null }),
+    },
+    isComplete: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+  },
+  {
+    timestamps: true,
+    toJSON: { transform: sanitizeStudentProfile },
+    toObject: { transform: sanitizeStudentProfile },
+  },
+);
+
+// Sparse unique index so incomplete profiles without enrollmentNumber do not collide.
+studentProfileSchema.index({ enrollmentNumber: 1 }, { unique: true, sparse: true });
+
+export const StudentProfile =
+  mongoose.models.StudentProfile ?? mongoose.model("StudentProfile", studentProfileSchema);
