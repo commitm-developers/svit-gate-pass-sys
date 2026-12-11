@@ -336,6 +336,47 @@ p {
   margin: 0;
   font-size: 0.85rem;
 }
+.pass-card {
+  flex-wrap: wrap;
+}
+.pass-card-main {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+}
+.pass-photo {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.pass-photo-placeholder {
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.pass-card--disabled {
+  opacity: 0.6;
+}
+.pass-card--disabled .qr-view-image {
+  filter: grayscale(1);
+}
+.qr-view {
+  flex-basis: 100%;
+  display: grid;
+  place-items: center;
+}
+.qr-view-image {
+  width: min(220px, 100%);
+  height: auto;
+}
 .stack {
   display: grid;
   gap: 0.75rem;

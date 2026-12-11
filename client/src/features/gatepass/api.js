@@ -10,3 +10,8 @@ export async function createPass(request) {
   const { data } = await api.post("/gate-passes", request);
   return data.data;
 }
+
+export async function cancelPass(passId) {
+  const { data } = await api.post(`/gate-passes/${passId}/cancel`);
+  return data.data;
+}
