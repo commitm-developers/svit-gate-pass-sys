@@ -5,6 +5,7 @@ import { AppError } from "../../utils/AppError.js";
 import { User } from "../auth/user.model.js";
 import { StudentProfile } from "../profile/studentProfile.model.js";
 import { GatePass } from "./gatePass.model.js";
+import { transitionPassStatusAtomically } from "./passStateMachine.service.js";
 import { verifyQrToken } from "./qr.service.js";
 
 // Read-only scan verification (SCAN-BE-01): authenticate the QR token,
@@ -83,5 +84,49 @@ export async function verifyPassForScan({ code }) {
     reason: pass.purpose || "",
     destination: pass.purpose || "",
     allowedAction: ALLOWED_ACTION_BY_STATUS[pass.status],
+  };
+}
+
+// Confirm exit (SCAN-BE-02): re-verify the token, then move the pass
+// GENERATED -> OUT with a single atomic update that also stamps
+// actualOutAt and the confirming guard. A second call — sequential or
+// concurrent — is rejected PASS_ALREADY_USED: sequentially via the
+// allowedAction check, concurrently via the atomic status filter.
+export async function confirmExitForScan({ code, guardId }) {
+  const card = await verifyPassForScan({ code });
+
+  if (card.allowedAction !== "exit") {
+    throw new AppError(
+      409,
+      ERROR_CODES.PASS_ALREADY_USED,
+      "This gate pass has already been used to exit campus",
+    );
+  }
+
+  const now = new Date();
+  let updated;
+  try {
+    updated = await transitionPassStatusAtomically(
+      card.pass.id,
+      PASS_STATUSES.GENERATED,
+      PASS_STATUSES.OUT,
+      { now, extraFields: { actualOutAt: now, exitedBy: guardId } },
+    );
+  } catch (error) {
+    if (error?.code === ERROR_CODES.INVALID_STATUS_TRANSITION) {
+      throw new AppError(
+        409,
+        ERROR_CODES.PASS_ALREADY_USED,
+        "This gate pass has already been used to exit campus",
+      );
+    }
+    throw error;
+  }
+
+  return {
+    ...card,
+    pass: updated.toJSON(),
+    status: updated.status,
+    allowedAction: "entry",
   };
 }

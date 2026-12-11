@@ -5,7 +5,7 @@ import { protectRoute } from "../../middleware/rbac.middleware.js";
 import { validate } from "../../middleware/validate.middleware.js";
 import { createPass } from "./gatePass.controller.js";
 import { createPassSchema } from "./gatePass.validator.js";
-import { verifyPass } from "./scan.controller.js";
+import { confirmExit, verifyPass } from "./scan.controller.js";
 import { verifyPassSchema } from "./scan.validator.js";
 
 const router = Router();
@@ -18,6 +18,12 @@ router.post(
   ...protectRoute(authenticate, ROLES.SECURITY, ROLES.ADMIN),
   validate(verifyPassSchema),
   verifyPass,
+);
+router.post(
+  "/verify/exit",
+  ...protectRoute(authenticate, ROLES.SECURITY, ROLES.ADMIN),
+  validate(verifyPassSchema),
+  confirmExit,
 );
 
 // Students create passes only for themselves (req.user.id scopes the

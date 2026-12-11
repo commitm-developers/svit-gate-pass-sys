@@ -64,6 +64,18 @@ const gatePassSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // Actual exit moment and confirming guard, stamped together by the
+    // confirm-exit scan (SCAN-BE-02). outAt (above) is the state
+    // machine's generic transition stamp for the same moment.
+    actualOutAt: {
+      type: Date,
+      default: null,
+    },
+    exitedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
     overdueAt: {
       type: Date,
       default: null,
