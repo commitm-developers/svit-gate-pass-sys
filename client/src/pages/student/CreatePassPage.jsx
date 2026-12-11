@@ -6,7 +6,7 @@ export default function CreatePassPage() {
     <>
       <PageHeader
         title="Request a gate pass"
-        description="Submit your reason and expected return time for approval."
+        description="Choose when you leave and when you expect to return. Your pass and QR are created instantly."
       />
       <PassForm />
     </>
