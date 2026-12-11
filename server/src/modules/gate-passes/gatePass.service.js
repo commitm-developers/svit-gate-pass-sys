@@ -1,6 +1,12 @@
+import { env } from "../../config/env.js";
+import { ERROR_CODES } from "../../constants/errorCodes.js";
+import { ACTIVE_PASS_STATUSES } from "../../constants/passStatus.js";
+import { AppError } from "../../utils/AppError.js";
 import { formatPassNumber, passNumberMonthKey } from "../../utils/passNumber.js";
+import { getStudentProfile } from "../profile/profile.service.js";
 import { GatePass } from "./gatePass.model.js";
 import { PassCounter } from "./passCounter.model.js";
+import { signQrToken } from "./qr.service.js";
 
 // Allocates the next pass number for the date's month (GP-YYMM-####).
 // The monthly counter is bumped with an atomic $inc + upsert, so
@@ -54,4 +60,51 @@ export async function createGatePass({
     validTo,
     expectedReturnAt,
   });
+}
+
+// Create-pass API logic (GP-BE-02). The route validator guarantees
+// outTime is in the future and inTime is after outTime; this service
+// enforces the profile-complete (403) and one-active-pass (409) rules,
+// then issues the pass and its QR token. The QR window ends at the
+// expected return time plus the overdue grace period — the same moment
+// the cron job would flag an OUT pass OVERDUE (see passExpiry.job.js).
+export async function createPassForStudent({ studentId, purpose = "", outTime, inTime }) {
+  const profile = await getStudentProfile(studentId);
+  if (!profile.isComplete) {
+    throw new AppError(
+      403,
+      ERROR_CODES.PROFILE_INCOMPLETE,
+      "Complete your profile before creating a gate pass",
+    );
+  }
+
+  // Check-then-create: two simultaneous requests could both pass this
+  // check. A DB-level partial unique index is the follow-up if that
+  // race ever matters in practice.
+  const activePass = await GatePass.findOne({
+    student: studentId,
+    status: { $in: ACTIVE_PASS_STATUSES },
+  })
+    .select("_id passNumber status")
+    .lean();
+  if (activePass) {
+    throw new AppError(409, ERROR_CODES.ACTIVE_PASS_EXISTS, "You already have an active gate pass");
+  }
+
+  const validTo = new Date(inTime.getTime() + env.passOverdueGraceMs);
+  const pass = await createGatePass({
+    student: studentId,
+    purpose,
+    validFrom: outTime,
+    validTo,
+    expectedReturnAt: inTime,
+  });
+
+  const { token: qrToken } = signQrToken({
+    passId: pass.id,
+    validFrom: pass.validFrom,
+    validTo: pass.validTo,
+  });
+
+  return { pass: pass.toJSON(), qrToken };
 }

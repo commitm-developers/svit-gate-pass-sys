@@ -1,6 +1,7 @@
 import { Router } from "express";
 import adminRoutes from "./admin/admin.routes.js";
 import authRoutes from "./auth/auth.routes.js";
+import gatePassRoutes from "./gate-passes/gatePass.routes.js";
 import healthRoutes from "./health/health.routes.js";
 import profileRoutes from "./profile/profile.routes.js";
 
@@ -10,6 +11,6 @@ router.use("/health", healthRoutes);
 router.use("/auth", authRoutes);
 router.use("/admin", adminRoutes);
 router.use("/profile", profileRoutes);
-// Later: router.use("/gate-passes", gatePassRoutes); ...
+router.use("/gate-passes", gatePassRoutes);
 
 export default router;
