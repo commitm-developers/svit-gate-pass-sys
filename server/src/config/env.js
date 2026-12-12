@@ -65,6 +65,10 @@ const schema = z.object({
       .positive()
       .default(15 * 60 * 1000),
   ),
+  REQUIRE_PROFILE_VERIFICATION: z.preprocess(
+    emptyToUndefined,
+    z.enum(["true", "false"]).optional(),
+  ),
 });
 
 // Every variable the app reads. A test checks that .env.example lists all of them.
@@ -134,4 +138,5 @@ export const env = Object.freeze({
     from: data.EMAIL_FROM,
   }),
   passwordResetTokenTtlMs: data.PASSWORD_RESET_TOKEN_TTL_MS,
+  requireProfileVerification: data.REQUIRE_PROFILE_VERIFICATION === "true",
 });

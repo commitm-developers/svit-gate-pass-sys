@@ -4,6 +4,8 @@ import { ROLES } from "../../constants/roles.js";
 import { AppError } from "../../utils/AppError.js";
 import { BCRYPT_SALT_ROUNDS } from "../auth/auth.service.js";
 import { User } from "../auth/user.model.js";
+import { getOwnProfile } from "../students/student.service.js";
+import { StudentProfile } from "../students/studentProfile.model.js";
 
 export async function createSecurityAccount({ username, email, password, name }) {
   const existing = await User.findOne({ $or: [{ email }, { username }] })
@@ -72,4 +74,157 @@ export async function deactivateSecurityAccount(id) {
   }
 
   return user.toJSON();
+}
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export async function listStudentAccounts({ page, limit, search, verificationStatus }) {
+  const skip = (page - 1) * limit;
+  const profileCollection = StudentProfile.collection.name;
+
+  const pipeline = [
+    { $match: { role: ROLES.STUDENT } },
+    {
+      $lookup: {
+        from: profileCollection,
+        localField: "_id",
+        foreignField: "user",
+        as: "profile",
+      },
+    },
+    {
+      $unwind: {
+        path: "$profile",
+        preserveNullAndEmptyArrays: true,
+      },
+    },
+    {
+      $addFields: {
+        effectiveVerificationStatus: {
+          $ifNull: ["$profile.verificationStatus", "PENDING"],
+        },
+      },
+    },
+  ];
+
+  if (verificationStatus) {
+    pipeline.push({
+      $match: { effectiveVerificationStatus: verificationStatus },
+    });
+  }
+
+  if (search) {
+    const pattern = new RegExp(escapeRegex(search), "i");
+    pipeline.push({
+      $match: {
+        $or: [
+          { name: pattern },
+          { username: pattern },
+          { "profile.fullName": pattern },
+          { "profile.roomNumber": pattern },
+          { "profile.enrollmentNumber": pattern },
+        ],
+      },
+    });
+  }
+
+  pipeline.push(
+    { $sort: { createdAt: -1 } },
+    {
+      $facet: {
+        items: [
+          { $skip: skip },
+          { $limit: limit },
+          {
+            $project: {
+              _id: 0,
+              id: { $toString: "$_id" },
+              username: 1,
+              email: 1,
+              name: { $ifNull: ["$name", ""] },
+              isActive: 1,
+              fullName: { $ifNull: ["$profile.fullName", { $ifNull: ["$name", ""] }] },
+              enrollmentNumber: { $ifNull: ["$profile.enrollmentNumber", null] },
+              department: { $ifNull: ["$profile.department", ""] },
+              year: { $ifNull: ["$profile.year", null] },
+              hostelBlock: { $ifNull: ["$profile.hostelBlock", ""] },
+              roomNumber: { $ifNull: ["$profile.roomNumber", ""] },
+              isComplete: { $ifNull: ["$profile.isComplete", false] },
+              verificationStatus: "$effectiveVerificationStatus",
+              verificationRemarks: { $ifNull: ["$profile.verificationRemarks", ""] },
+              verifiedAt: { $ifNull: ["$profile.verifiedAt", null] },
+            },
+          },
+        ],
+        meta: [{ $count: "total" }],
+      },
+    },
+  );
+
+  const [result] = await User.aggregate(pipeline);
+  const students = result?.items || [];
+  const total = result?.meta?.[0]?.total || 0;
+
+  return {
+    students,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
+}
+
+async function findStudentUserOrThrow(studentUserId) {
+  const user = await User.findOne({ _id: studentUserId, role: ROLES.STUDENT })
+    .select("username email name role isActive")
+    .lean();
+
+  if (!user) {
+    throw new AppError(404, ERROR_CODES.NOT_FOUND, "Student not found");
+  }
+
+  return {
+    id: String(user._id),
+    username: user.username,
+    email: user.email,
+    name: user.name || "",
+    isActive: user.isActive,
+  };
+}
+
+export async function getStudentDetailById(studentUserId) {
+  const studentUser = await findStudentUserOrThrow(studentUserId);
+  const profile = await getOwnProfile(studentUser);
+  return {
+    ...profile,
+    isActive: studentUser.isActive,
+  };
+}
+
+export async function verifyStudentProfile(studentUserId, adminUserId, { status, remarks = "" }) {
+  const studentUser = await findStudentUserOrThrow(studentUserId);
+
+  await StudentProfile.findOneAndUpdate(
+    { user: studentUserId },
+    {
+      $setOnInsert: { user: studentUserId },
+      $set: {
+        verificationStatus: status,
+        verificationRemarks: remarks,
+        verifiedBy: adminUserId,
+        verifiedAt: new Date(),
+      },
+    },
+    { upsert: true, returnDocument: "after" },
+  );
+
+  const profile = await getOwnProfile(studentUser);
+  return {
+    ...profile,
+    isActive: studentUser.isActive,
+  };
 }
