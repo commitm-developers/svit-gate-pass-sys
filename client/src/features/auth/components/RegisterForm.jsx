@@ -1,41 +1,180 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { ROLES } from "../../../constants/roles.js";
+import { ROUTES } from "../../../constants/routes.js";
 import { useAuth } from "../hooks/useAuth.js";
-import { getHomeRoute } from "../../../utils/routeForRole.js";
+import { isValidEmail } from "../../../utils/validators.js";
 import Button from "../../../components/ui/Button.jsx";
 import Input from "../../../components/ui/Input.jsx";
+
+const USERNAME_PATTERN = /^[a-z0-9_.-]+$/;
+const PASSWORD_LETTER_PATTERN = /[A-Za-z]/;
+const PASSWORD_NUMBER_PATTERN = /[0-9]/;
+
+function validateRegisterForm(values) {
+  const errors = {};
+  const name = values.name.trim();
+  const username = values.username.trim().toLowerCase();
+  const email = values.email.trim().toLowerCase();
+  const { password, confirmPassword } = values;
+
+  if (!name) {
+    errors.name = "Full name is required";
+  } else if (name.length > 100) {
+    errors.name = "Full name must be at most 100 characters";
+  }
+
+  if (!username) {
+    errors.username = "Username is required";
+  } else if (username.length < 3 || username.length > 30) {
+    errors.username = "Username must be between 3 and 30 characters";
+  } else if (!USERNAME_PATTERN.test(username)) {
+    errors.username = "Username may only contain letters, numbers, dots, underscores, and hyphens";
+  }
+
+  if (!email) {
+    errors.email = "Email is required";
+  } else if (!isValidEmail(email)) {
+    errors.email = "Please provide a valid email address";
+  }
+
+  if (!password) {
+    errors.password = "Password is required";
+  } else if (password.length < 8) {
+    errors.password = "Password must be at least 8 characters";
+  } else if (!PASSWORD_LETTER_PATTERN.test(password) || !PASSWORD_NUMBER_PATTERN.test(password)) {
+    errors.password = "Password must contain at least one letter and one number";
+  }
+
+  if (!confirmPassword) {
+    errors.confirmPassword = "Please confirm your password";
+  } else if (confirmPassword !== password) {
+    errors.confirmPassword = "Passwords do not match";
+  }
+
+  return errors;
+}
+
+function extractServerErrors(error) {
+  const status = error?.response?.status;
+  if (status >= 500) {
+    return {
+      message: "Unable to create your account. Please try again.",
+      fieldErrors: {},
+    };
+  }
+
+  const apiError = error?.response?.data?.error;
+  const fieldErrors = {};
+  if (Array.isArray(apiError?.details)) {
+    for (const detail of apiError.details) {
+      if (detail?.path && detail?.message && !fieldErrors[detail.path]) {
+        fieldErrors[detail.path] = detail.message;
+      }
+    }
+  }
+
+  if (apiError?.message) {
+    return { message: apiError.message, fieldErrors };
+  }
+
+  if (status === 409) {
+    return {
+      message: "An account with that email or username already exists.",
+      fieldErrors,
+    };
+  }
+  if (status === 429) {
+    return {
+      message: "Too many registration attempts. Please try again later.",
+      fieldErrors,
+    };
+  }
+
+  return {
+    message: "Unable to create your account. Please try again.",
+    fieldErrors,
+  };
+}
 
 export default function RegisterForm() {
   const { signUp } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ name: "", email: "", password: "", role: ROLES.STUDENT });
+  const [form, setForm] = useState({
+    name: "",
+    username: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+  });
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [serverError, setServerError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  function updateField(field, value) {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => ({ ...prev, [field]: "" }));
+    }
+    if (serverError) {
+      setServerError("");
+    }
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
+    const errors = validateRegisterForm(form);
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setServerError("");
+      return;
+    }
+
+    setFieldErrors({});
+    setServerError("");
     setIsSubmitting(true);
     try {
-      const user = await signUp(form);
-      navigate(getHomeRoute(user.role), { replace: true });
+      await signUp({
+        name: form.name.trim(),
+        username: form.username.trim().toLowerCase(),
+        email: form.email.trim().toLowerCase(),
+        password: form.password,
+      });
+      navigate(ROUTES.PROFILE, { replace: true });
     } catch (error) {
-      toast.error(
-        error.response?.data?.message || "Unable to create your account. Please try again.",
-      );
+      const { message, fieldErrors: serverFieldErrors } = extractServerErrors(error);
+      if (Object.keys(serverFieldErrors).length > 0) {
+        setFieldErrors(serverFieldErrors);
+      }
+      setServerError(message);
+      toast.error(message);
     } finally {
       setIsSubmitting(false);
     }
   }
 
   return (
-    <form className="form-stack" onSubmit={handleSubmit}>
+    <form className="form-stack" onSubmit={handleSubmit} noValidate>
+      {serverError ? (
+        <div className="error-state" role="alert">
+          {serverError}
+        </div>
+      ) : null}
       <Input
         label="Full name"
         required
         autoComplete="name"
         value={form.name}
-        onChange={(event) => setForm({ ...form, name: event.target.value })}
+        error={fieldErrors.name}
+        onChange={(event) => updateField("name", event.target.value)}
+      />
+      <Input
+        label="Username"
+        required
+        autoComplete="username"
+        value={form.username}
+        error={fieldErrors.username}
+        onChange={(event) => updateField("username", event.target.value)}
       />
       <Input
         label="Email address"
@@ -43,22 +182,32 @@ export default function RegisterForm() {
         required
         autoComplete="email"
         value={form.email}
-        onChange={(event) => setForm({ ...form, email: event.target.value })}
+        error={fieldErrors.email}
+        onChange={(event) => updateField("email", event.target.value)}
       />
       <Input
         label="Password"
         type="password"
-        minLength={8}
         required
         autoComplete="new-password"
         value={form.password}
-        onChange={(event) => setForm({ ...form, password: event.target.value })}
+        error={fieldErrors.password}
+        onChange={(event) => updateField("password", event.target.value)}
+      />
+      <Input
+        label="Confirm password"
+        type="password"
+        required
+        autoComplete="new-password"
+        value={form.confirmPassword}
+        error={fieldErrors.confirmPassword}
+        onChange={(event) => updateField("confirmPassword", event.target.value)}
       />
       <Button type="submit" disabled={isSubmitting}>
         {isSubmitting ? "Creating account..." : "Create account"}
       </Button>
       <p className="form-note">
-        Already registered? <Link to="/login">Sign in</Link>
+        Already registered? <Link to={ROUTES.LOGIN}>Sign in</Link>
       </p>
     </form>
   );

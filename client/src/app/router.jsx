@@ -5,6 +5,8 @@ import AppLayout from "../components/layout/AppLayout.jsx";
 import PublicLayout from "../components/layout/PublicLayout.jsx";
 import LoginPage from "../pages/public/LoginPage.jsx";
 import RegisterPage from "../pages/public/RegisterPage.jsx";
+import ForgotPasswordPage from "../pages/public/ForgotPasswordPage.jsx";
+import ResetPasswordPage from "../pages/public/ResetPasswordPage.jsx";
 import NotFoundPage from "../pages/public/NotFoundPage.jsx";
 import StudentDashboardPage from "../pages/student/StudentDashboardPage.jsx";
 import ProfilePage from "../pages/student/ProfilePage.jsx";
@@ -33,6 +35,8 @@ export const router = createBrowserRouter([
     children: [
       { path: ROUTES.LOGIN, element: <LoginPage /> },
       { path: ROUTES.REGISTER, element: <RegisterPage /> },
+      { path: ROUTES.FORGOT_PASSWORD, element: <ForgotPasswordPage /> },
+      { path: ROUTES.RESET_PASSWORD, element: <ResetPasswordPage /> },
     ],
   },
   {

@@ -6,7 +6,14 @@ import app from "../../../src/app.js";
 import { connectDatabase, disconnectDatabase } from "../../../src/config/database.js";
 import { env } from "../../../src/config/env.js";
 import { ROLES } from "../../../src/constants/roles.js";
-import { loginRateLimiter, registerRateLimiter } from "../../../src/modules/auth/auth.rateLimit.js";
+import {
+  createRateLimiter,
+  getIpAndAccountKeys,
+  loginRateLimiter,
+  registerRateLimiter,
+} from "../../../src/modules/auth/auth.rateLimit.js";
+import { RateLimitEntry } from "../../../src/modules/auth/rateLimit.model.js";
+import { createMongoRateLimitStore } from "../../../src/modules/auth/rateLimit.store.js";
 import { BCRYPT_SALT_ROUNDS } from "../../../src/modules/auth/auth.service.js";
 import { User } from "../../../src/modules/auth/user.model.js";
 
@@ -26,7 +33,7 @@ describe("Auth rate limiting", () => {
 
   afterEach(async () => {
     vi.useRealTimers();
-    await User.deleteMany({});
+    await Promise.all([User.deleteMany({}), RateLimitEntry.deleteMany({})]);
   });
 
   afterAll(async () => {
@@ -123,5 +130,43 @@ describe("Auth rate limiting", () => {
       password: "Password123",
     });
     expect(afterWindow.status).toBe(401);
+  });
+
+  it("shares rate-limit counters across multiple limiter instances via MongoDB store", async () => {
+    const storeA = createMongoRateLimitStore({ prefix: "shared-login", windowMs: 60_000 });
+    const storeB = createMongoRateLimitStore({ prefix: "shared-login", windowMs: 60_000 });
+
+    const instanceA = createRateLimiter({
+      windowMs: 60_000,
+      max: 2,
+      getKeys: getIpAndAccountKeys,
+      store: storeA,
+    });
+    const instanceB = createRateLimiter({
+      windowMs: 60_000,
+      max: 2,
+      getKeys: getIpAndAccountKeys,
+      store: storeB,
+    });
+
+    const makeRes = () => ({ setHeader: vi.fn() });
+
+    const nextA = vi.fn();
+    await instanceA({ ip: "10.0.0.1", body: { identifier: "shared_acct" } }, makeRes(), nextA);
+    expect(nextA).toHaveBeenCalledWith();
+
+    const nextB = vi.fn();
+    await instanceB({ ip: "10.0.0.2", body: { identifier: "shared_acct" } }, makeRes(), nextB);
+    expect(nextB).toHaveBeenCalledWith();
+
+    // 3rd attempt on instanceA from yet another IP is blocked because shared_acct hit 2
+    const nextBlocked = vi.fn();
+    await instanceA(
+      { ip: "10.0.0.3", body: { identifier: "shared_acct" } },
+      makeRes(),
+      nextBlocked,
+    );
+    expect(nextBlocked.mock.calls[0][0].status).toBe(429);
+    expect(nextBlocked.mock.calls[0][0].code).toBe("RATE_LIMITED");
   });
 });
