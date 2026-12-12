@@ -6,6 +6,8 @@ function sanitizeUser(_doc, ret) {
   delete ret._id;
   delete ret.__v;
   delete ret.passwordHash;
+  delete ret.passwordResetTokenHash;
+  delete ret.passwordResetExpiresAt;
   return ret;
 }
 
@@ -48,6 +50,14 @@ const userSchema = new mongoose.Schema(
     isActive: {
       type: Boolean,
       default: true,
+    },
+    passwordResetTokenHash: {
+      type: String,
+      select: false,
+    },
+    passwordResetExpiresAt: {
+      type: Date,
+      select: false,
     },
   },
   {

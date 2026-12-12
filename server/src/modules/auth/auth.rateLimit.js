@@ -74,3 +74,9 @@ export const registerRateLimiter = createRateLimiter({
   max: env.authRateLimit.registerMax,
   message: "Too many registration attempts. Please try again later.",
 });
+
+export const forgotPasswordRateLimiter = createRateLimiter({
+  windowMs: env.authRateLimit.loginWindowMs,
+  max: env.authRateLimit.loginMax,
+  message: "Too many password reset attempts. Please try again later.",
+});

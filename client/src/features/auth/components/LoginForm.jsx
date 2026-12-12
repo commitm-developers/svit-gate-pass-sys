@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "../hooks/useAuth.js";
+import { ROUTES } from "../../../constants/routes.js";
 import { getHomeRoute } from "../../../utils/routeForRole.js";
 import Button from "../../../components/ui/Button.jsx";
 import Input from "../../../components/ui/Input.jsx";
@@ -79,6 +80,9 @@ export default function LoginForm() {
       <Button type="submit" disabled={isSubmitting}>
         {isSubmitting ? "Signing in..." : "Sign in"}
       </Button>
+      <p className="form-note">
+        <Link to={ROUTES.FORGOT_PASSWORD}>Forgot password?</Link>
+      </p>
       <p className="form-note">
         New to SVIT Gate Pass? <Link to="/register">Create an account</Link>
       </p>
