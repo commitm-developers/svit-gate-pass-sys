@@ -1,8 +1,7 @@
 import { z } from "zod";
+import { passwordPolicySchema } from "../auth/auth.validator.js";
 
 const USERNAME_PATTERN = /^[a-z0-9_.-]+$/;
-const PASSWORD_LETTER_PATTERN = /[A-Za-z]/;
-const PASSWORD_NUMBER_PATTERN = /[0-9]/;
 const OBJECT_ID_PATTERN = /^[a-fA-F0-9]{24}$/;
 
 export const createSecuritySchema = z.object({
@@ -22,12 +21,7 @@ export const createSecuritySchema = z.object({
     .toLowerCase()
     .max(254, "Email must be at most 254 characters")
     .email("Please provide a valid email address"),
-  password: z
-    .string({ error: "Password is required" })
-    .min(8, "Password must be at least 8 characters")
-    .max(128, "Password must be at most 128 characters")
-    .regex(PASSWORD_LETTER_PATTERN, "Password must contain at least one letter")
-    .regex(PASSWORD_NUMBER_PATTERN, "Password must contain at least one number"),
+  password: passwordPolicySchema,
   name: z
     .string()
     .trim()
