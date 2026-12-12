@@ -150,6 +150,10 @@ export default function PassForm({ onSuccess }) {
           {fieldErrors.inTime}
         </p>
       )}
+      <p className="muted">
+        Your QR code becomes active 1 hour before your selected out time and expires after your
+        selected in time.
+      </p>
       <Button disabled={createPass.isPending || isProfileLoading || isProfileIncomplete}>
         {createPass.isPending ? "Creating pass..." : "Create gate pass"}
       </Button>
