@@ -1,24 +1,92 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import ErrorState from "../../components/common/ErrorState.jsx";
 import PageHeader from "../../components/layout/PageHeader.jsx";
 import Loader from "../../components/ui/Loader.jsx";
-import ErrorState from "../../components/common/ErrorState.jsx";
+import {
+  createSecurityStaff,
+  deactivateSecurityStaff,
+  getSecurityStaff,
+} from "../../features/admin/api.js";
 import SecurityForm from "../../features/admin/components/SecurityForm.jsx";
 import SecurityList from "../../features/admin/components/SecurityList.jsx";
-import { createSecurityStaff, getSecurityStaff } from "../../features/admin/api.js";
+
+const ADMIN_ERROR_MESSAGES = {
+  DUPLICATE_VALUE: "An account with that username or email already exists.",
+  VALIDATION_ERROR: "Please fix the highlighted fields.",
+  NOT_FOUND: "Security account was not found.",
+  FORBIDDEN: "You do not have permission to manage security accounts.",
+};
+
+function parseAdminError(error, fallback) {
+  const apiError = error?.response?.data?.error;
+  const fieldErrors = {};
+  if (Array.isArray(apiError?.details)) {
+    for (const detail of apiError.details) {
+      if (detail?.path && detail?.message && !fieldErrors[detail.path]) {
+        fieldErrors[detail.path] = detail.message;
+      }
+    }
+  }
+  const message =
+    (apiError?.code && ADMIN_ERROR_MESSAGES[apiError.code]) || apiError?.message || fallback;
+  return { message, fieldErrors };
+}
 
 export default function SecurityStaffPage() {
   const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: ["admin", "security-staff"], queryFn: getSecurityStaff });
+  const [serverFieldErrors, setServerFieldErrors] = useState({});
+  const [deactivatingId, setDeactivatingId] = useState(null);
+
+  const query = useQuery({
+    queryKey: ["admin", "security"],
+    queryFn: () => getSecurityStaff(),
+  });
+
   const createStaff = useMutation({
-    mutationFn: createSecurityStaff,
+    mutationFn: (staff) => createSecurityStaff(staff),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "security-staff"] });
+      setServerFieldErrors({});
+      queryClient.invalidateQueries({ queryKey: ["admin", "security"] });
       toast.success("Security staff account created.");
     },
-    onError: (error) =>
-      toast.error(error.response?.data?.message || "Could not add security staff."),
+    onError: (error) => {
+      const parsed = parseAdminError(error, "Could not add security staff.");
+      setServerFieldErrors(parsed.fieldErrors);
+      toast.error(parsed.message);
+    },
   });
+
+  const deactivateStaff = useMutation({
+    mutationFn: (id) => deactivateSecurityStaff(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "security"] });
+      toast.success("Security account deactivated.");
+    },
+    onError: (error) => {
+      const parsed = parseAdminError(error, "Could not deactivate security account.");
+      toast.error(parsed.message);
+    },
+    onSettled: () => setDeactivatingId(null),
+  });
+
+  async function handleCreate(staff) {
+    try {
+      await createStaff.mutateAsync(staff);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function handleDeactivate(id) {
+    setDeactivatingId(id);
+    deactivateStaff.mutate(id);
+  }
+
+  const accounts = query.data?.accounts || [];
+
   return (
     <>
       <PageHeader
@@ -27,7 +95,11 @@ export default function SecurityStaffPage() {
       />
       <section className="content-section card">
         <h2>Add staff member</h2>
-        <SecurityForm onSubmit={(staff) => createStaff.mutate(staff)} />
+        <SecurityForm
+          onSubmit={handleCreate}
+          isPending={createStaff.isPending}
+          serverFieldErrors={serverFieldErrors}
+        />
       </section>
       <section className="content-section">
         <h2>Staff accounts</h2>
@@ -36,7 +108,11 @@ export default function SecurityStaffPage() {
         ) : query.isError ? (
           <ErrorState message="Staff list could not be loaded." onRetry={query.refetch} />
         ) : (
-          <SecurityList staff={Array.isArray(query.data) ? query.data : query.data?.staff || []} />
+          <SecurityList
+            staff={accounts}
+            onDeactivate={handleDeactivate}
+            deactivatingId={deactivatingId}
+          />
         )}
       </section>
     </>
