@@ -15,6 +15,10 @@
 # Agent files
 .agent/
 scripts/agent/agent.env
+# Playwright output (screenshots/traces retained locally on failure)
+test-results/
+playwright-report/
+
 # Logs and runtime files
 *.log
 npm-debug.log*
