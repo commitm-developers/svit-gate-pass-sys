@@ -2,7 +2,12 @@ import { useState } from "react";
 import Button from "../../../components/ui/Button.jsx";
 import { useCamera } from "../../../hooks/useCamera.js";
 
-export default function CameraCapture({ onCapture }) {
+export default function CameraCapture({
+  onCapture,
+  existingPhotoUrl = "",
+  isUploading = false,
+  uploadError = "",
+}) {
   const { videoRef, stream, error, isStarting, start, stop } = useCamera({ facingMode: "user" });
   const [capturedUrl, setCapturedUrl] = useState("");
   const [captureError, setCaptureError] = useState("");
@@ -38,33 +43,50 @@ export default function CameraCapture({ onCapture }) {
     start();
   }
 
+  const displayError = error || captureError || uploadError;
+
   return (
     <div className="camera-capture">
+      <p className="field-label">Live photo (camera only)</p>
       {capturedUrl ? (
         <img src={capturedUrl} alt="Captured student photo" className="camera-preview" />
+      ) : !stream && existingPhotoUrl ? (
+        <img src={existingPhotoUrl} alt="Saved student photo" className="camera-preview" />
       ) : (
         <video ref={videoRef} playsInline muted autoPlay aria-label="Camera preview" />
       )}
-      {(error || captureError) && (
+      {displayError && (
         <p className="field-error" role="alert">
-          {error || captureError}
+          {displayError}
         </p>
       )}
+      {isUploading && <p className="field-hint">Uploading live photo...</p>}
       <div className="camera-actions">
         {capturedUrl ? (
-          <Button variant="secondary" onClick={retake}>
+          <Button type="button" variant="secondary" onClick={retake} disabled={isUploading}>
             Retake photo
           </Button>
         ) : stream ? (
           <>
-            <Button onClick={capture}>Capture photo</Button>
-            <Button variant="secondary" onClick={stop}>
+            <Button type="button" onClick={capture} disabled={isUploading}>
+              Capture photo
+            </Button>
+            <Button type="button" variant="secondary" onClick={stop} disabled={isUploading}>
               Cancel
             </Button>
           </>
         ) : (
-          <Button variant="secondary" onClick={start} disabled={isStarting}>
-            {isStarting ? "Opening camera..." : "Open camera"}
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={start}
+            disabled={isStarting || isUploading}
+          >
+            {isStarting
+              ? "Opening camera..."
+              : existingPhotoUrl
+                ? "Retake live photo"
+                : "Open camera"}
           </Button>
         )}
       </div>

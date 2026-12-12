@@ -20,14 +20,6 @@ node scripts/agent/status.mjs --epic E1-auth  # one feature
 
 ## 3. Running the agent
 
-One-time prerequisites (per machine/repo): Git Bash or WSL on Windows (the scripts are bash; Bash >= 4.4 on macOS), `gh` authenticated (`gh auth login`), Node >= 22, dependencies installed (`npm run install:all`), and the agent labels:
-
-```bash
-bash scripts/agent/create-agent-labels.sh   # once per repo (the runner refuses to start without them)
-```
-
-Picker logic tests (no network needed): `node --test scripts/agent/lib.test.mjs`
-
 ```bash
 cp scripts/agent/agent.env.example scripts/agent/agent.env     # once, then edit
 DRY_RUN=1 EPIC=E1-auth bash scripts/agent/agent-loop.sh        # see which issue would be picked
@@ -37,8 +29,11 @@ EPIC=E1-auth bash scripts/agent/agent-loop.sh 1                # do one issue
 The script picks the issue, claims it, creates the branch, runs the agent, then checks lint, tests, build, protected
 paths, diff size, skipped tests and secrets before it pushes and opens the PR. The agent itself never pushes.
 
-- Issues labelled `security-review` (login, RBAC, QR, scan) are **manual only**. A human does them, an agent may help.
-  Use `INCLUDE_SECURITY=1` only when the Lead agrees.
+- Issues labelled `security-review` (login, RBAC, QR, scan) are skipped by default. With `INCLUDE_SECURITY=1` the agent gets
+  extra security rules (`prompt-security.md`), the PR gets the `security-review` label, and the **Tech Lead must review it**.
+- Issues that need a human (deploy, UAT, security audit, user guides) get `agent-skip`: `bash scripts/agent/skip-human-issues.sh`.
+- `WAIT_FOR_MERGE=1` makes the loop wait after each PR until a human merges it, then pick the next issue. Nothing is
+  merged by the script. `touch .agent/STOP` stops the loop cleanly.
 - The loop stops by itself when you have `MAX_OPEN_PRS` PRs waiting for review (default 2) or when the next issue
   depends on a PR that is not merged yet. That is intended: review and merge, then run again.
 

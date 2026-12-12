@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ScannerPage from "../src/pages/security/ScannerPage.jsx";
-import { confirmEntry, confirmExit, verifyPass } from "../src/features/scanner/api.js";
+import { confirmEntry, confirmExit, searchPass, verifyPass } from "../src/features/scanner/api.js";
 
 vi.mock("../src/features/scanner/components/QrScanner.jsx", () => ({
   default: ({ onScan }) => (
@@ -16,6 +16,7 @@ vi.mock("../src/features/scanner/api.js", () => ({
   verifyPass: vi.fn(),
   confirmExit: vi.fn(),
   confirmEntry: vi.fn(),
+  searchPass: vi.fn(),
   searchStudent: vi.fn(),
 }));
 
@@ -178,5 +179,66 @@ describe("ScannerPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/already been used to exit campus/i);
     expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
     expect(screen.getByText(/aarav patel/i)).toBeInTheDocument();
+  });
+
+  it("manual search by pass number shows the card without confirm buttons", async () => {
+    searchPass.mockResolvedValue(VERIFY_PAYLOAD);
+
+    renderScannerPage();
+    fireEvent.change(screen.getByLabelText(/pass number or student username/i), {
+      target: { value: "  GP-2601-0001  " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+    expect(await screen.findByText(/aarav patel/i)).toBeInTheDocument();
+    expect(searchPass.mock.calls[0][0]).toBe("GP-2601-0001");
+    // No scanned QR token, so no confirm action is offered.
+    expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /student in/i })).not.toBeInTheDocument();
+  });
+
+  it("shows the pass-expired error screen and returns to scanning in one tap", async () => {
+    verifyPass.mockRejectedValue({
+      response: {
+        status: 409,
+        data: {
+          success: false,
+          error: { code: "PASS_EXPIRED", message: "This gate pass has expired" },
+        },
+      },
+    });
+
+    renderScannerPage();
+    fireEvent.click(screen.getByRole("button", { name: /simulate scan/i }));
+
+    expect(await screen.findByText(/pass expired/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /back to scanning/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: /simulate scan/i })).toBeInTheDocument();
+  });
+
+  it("shows the not-found screen for an unmatched manual search", async () => {
+    searchPass.mockRejectedValue({
+      response: {
+        status: 404,
+        data: {
+          success: false,
+          error: { code: "NOT_FOUND", message: "No gate pass found for this search" },
+        },
+      },
+    });
+
+    renderScannerPage();
+    fireEvent.change(screen.getByLabelText(/pass number or student username/i), {
+      target: { value: "GP-9999-9999" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+    expect(await screen.findByText(/pass not found/i)).toBeInTheDocument();
+    expect(screen.queryByText(/aarav patel/i)).not.toBeInTheDocument();
   });
 });
