@@ -22,6 +22,7 @@ const ScannerPage = lazy(() => import("../pages/security/ScannerPage.jsx"));
 const StaffDashboardPage = lazy(() => import("../pages/security/StaffDashboardPage.jsx"));
 const SecurityProfilePage = lazy(() => import("../pages/security/SecurityProfilePage.jsx"));
 const AdminDashboardPage = lazy(() => import("../pages/admin/AdminDashboardPage.jsx"));
+const AdminProfilePage = lazy(() => import("../pages/admin/AdminProfilePage.jsx"));
 const StudentsPage = lazy(() => import("../pages/admin/StudentsPage.jsx"));
 const SecurityStaffPage = lazy(() => import("../pages/admin/SecurityStaffPage.jsx"));
 
@@ -74,6 +75,7 @@ export const router = createBrowserRouter([
             element: <RoleRoute allowedRoles={[ROLES.ADMIN]} />,
             children: [
               { path: ROUTES.ADMIN, element: withSuspense(<AdminDashboardPage />) },
+              { path: ROUTES.ADMIN_PROFILE, element: withSuspense(<AdminProfilePage />) },
               { path: ROUTES.STUDENTS, element: withSuspense(<StudentsPage />) },
               { path: ROUTES.SECURITY_STAFF, element: withSuspense(<SecurityStaffPage />) },
             ],

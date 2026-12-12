@@ -6,6 +6,7 @@ import { BCRYPT_SALT_ROUNDS } from "../auth/auth.service.js";
 import { User } from "../auth/user.model.js";
 import { getOwnProfile } from "../students/student.service.js";
 import { StudentProfile } from "../students/studentProfile.model.js";
+import { StaffProfile } from "../staff-profile/staffProfile.model.js";
 
 export async function createSecurityAccount({ username, email, password, name }) {
   const existing = await User.findOne({ $or: [{ email }, { username }] })
@@ -66,6 +67,34 @@ export async function deactivateSecurityAccount(id) {
   const user = await User.findOneAndUpdate(
     { _id: id, role: ROLES.SECURITY },
     { $set: { isActive: false }, $inc: { tokenVersion: 1 } },
+    { returnDocument: "after" },
+  );
+
+  if (!user) {
+    throw new AppError(404, ERROR_CODES.NOT_FOUND, "Security account not found");
+  }
+
+  return user.toJSON();
+}
+
+export async function getSecurityDetailById(id) {
+  const user = await User.findOne({ _id: id, role: ROLES.SECURITY });
+  if (!user) {
+    throw new AppError(404, ERROR_CODES.NOT_FOUND, "Security account not found");
+  }
+
+  const profile = await StaffProfile.findOne({ user: id });
+  return {
+    user: user.toJSON(),
+    profile: profile ? profile.toJSON() : null,
+  };
+}
+
+export async function resetSecurityPassword(id, { password }) {
+  const passwordHash = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
+  const user = await User.findOneAndUpdate(
+    { _id: id, role: ROLES.SECURITY },
+    { $set: { passwordHash }, $inc: { tokenVersion: 1 } },
     { returnDocument: "after" },
   );
 

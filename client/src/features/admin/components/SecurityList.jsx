@@ -1,7 +1,12 @@
 import EmptyState from "../../../components/common/EmptyState.jsx";
 import Button from "../../../components/ui/Button.jsx";
 
-export default function SecurityList({ staff = [], onDeactivate, deactivatingId = null }) {
+export default function SecurityList({
+  staff = [],
+  onSelect,
+  onDeactivate,
+  deactivatingId = null,
+}) {
   if (!staff.length) return <EmptyState title="No security staff found" />;
   return (
     <ul className="data-list">
@@ -18,6 +23,11 @@ export default function SecurityList({ staff = [], onDeactivate, deactivatingId 
               <span className={isActive ? "badge badge-complete" : "badge badge-incomplete"}>
                 {isActive ? "Active" : "Deactivated"}
               </span>
+              {onSelect && (
+                <Button type="button" variant="secondary" onClick={() => onSelect(id)}>
+                  View profile
+                </Button>
+              )}
               {isActive && onDeactivate && (
                 <Button
                   type="button"
