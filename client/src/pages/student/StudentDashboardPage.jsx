@@ -9,6 +9,7 @@ import CurrentPassTracker, {
 } from "../../features/dashboard/components/CurrentPassTracker.jsx";
 import MonthlyChart from "../../features/dashboard/components/MonthlyChart.jsx";
 import StatCard from "../../features/dashboard/components/StatCard.jsx";
+import TimelineChart from "../../features/dashboard/components/TimelineChart.jsx";
 import WeeklyChart from "../../features/dashboard/components/WeeklyChart.jsx";
 import { useDashboardStats } from "../../features/dashboard/hooks/useDashboardStats.js";
 import PassHistory from "../../features/gatepass/components/PassHistory.jsx";
@@ -58,6 +59,11 @@ export default function StudentDashboardPage() {
           <section className="content-section card">
             <h2>Monthly activity</h2>
             <MonthlyChart series={data.monthlySeries} />
+          </section>
+
+          <section className="content-section card">
+            <h2>Outing timeline</h2>
+            <TimelineChart timeline={data.timeline} />
           </section>
         </>
       )}
