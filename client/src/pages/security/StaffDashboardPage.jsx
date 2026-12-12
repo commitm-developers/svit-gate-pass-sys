@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { LogOut, QrCode, UserRoundCheck, UsersRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import ErrorState from "../../components/common/ErrorState.jsx";
+import Input from "../../components/ui/Input.jsx";
 import Loader from "../../components/ui/Loader.jsx";
 import PageHeader from "../../components/layout/PageHeader.jsx";
 import { ROUTES } from "../../constants/routes.js";
@@ -15,10 +17,26 @@ function getServerErrorMessage(error, fallback) {
   return error?.response?.data?.error?.message || error?.response?.data?.message || fallback;
 }
 
+export function filterStudentsOut(students = [], query = "") {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) return students;
+
+  return students.filter((student) =>
+    [student.studentName, student.username, student.hostelBlock, student.roomNumber]
+      .filter(Boolean)
+      .some((value) => String(value).toLowerCase().includes(normalized)),
+  );
+}
+
 export default function StaffDashboardPage() {
   const summaryQuery = useAdminSummary();
   const currentlyOutQuery = useCurrentlyOut();
   const summary = summaryQuery.data;
+  const [search, setSearch] = useState("");
+
+  const students = currentlyOutQuery.data?.students || [];
+  const visibleStudents = filterStudentsOut(students, search);
+  const isRefreshing = currentlyOutQuery.isFetching && !currentlyOutQuery.isPending;
 
   return (
     <>
@@ -46,7 +64,22 @@ export default function StaffDashboardPage() {
       )}
 
       <section className="content-section">
-        <h2>Students currently out</h2>
+        <div className="row-between">
+          <h2>Students currently out</h2>
+          {isRefreshing && (
+            <span className="refresh-note" role="status">
+              Refreshing…
+            </span>
+          )}
+        </div>
+        <div className="out-search">
+          <Input
+            label="Search by name or room"
+            placeholder="e.g. Meera or 315"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
         {currentlyOutQuery.isPending && <Loader label="Loading students out..." />}
         {currentlyOutQuery.isError && (
           <ErrorState
@@ -58,7 +91,12 @@ export default function StaffDashboardPage() {
           />
         )}
         {!currentlyOutQuery.isPending && !currentlyOutQuery.isError && (
-          <OutNowTable rows={currentlyOutQuery.data?.students || []} />
+          <OutNowTable
+            rows={visibleStudents}
+            emptyTitle={
+              search.trim() ? "No students match your search" : "No students currently out"
+            }
+          />
         )}
       </section>
     </>
