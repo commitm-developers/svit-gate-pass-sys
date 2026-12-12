@@ -313,4 +313,31 @@ describe("POST /api/v1/gate-passes/verify", () => {
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe(ERROR_CODES.PASS_CANCELLED);
   });
+
+  it("verifies, confirms exit, and confirms entry using a GP-YYMM-NNNN pass number", async () => {
+    const student = await createStudentWithProfile();
+    const pass = await createPassFor(student.user.id);
+    const security = await createUserCookie({ role: ROLES.SECURITY });
+
+    const verifyRes = await postVerify(security.cookie, pass.passNumber.toLowerCase());
+    expect(verifyRes.status).toBe(200);
+    expect(verifyRes.body.data.pass.id).toBe(pass.id);
+    expect(verifyRes.body.data.allowedAction).toBe("exit");
+
+    const exitRes = await request(app)
+      .post("/api/v1/gate-passes/verify/exit")
+      .set("Cookie", security.cookie)
+      .send({ code: pass.passNumber });
+    expect(exitRes.status).toBe(200);
+    expect(exitRes.body.data.status).toBe(PASS_STATUSES.OUT);
+    expect(exitRes.body.data.allowedAction).toBe("entry");
+
+    const entryRes = await request(app)
+      .post("/api/v1/gate-passes/verify/entry")
+      .set("Cookie", security.cookie)
+      .send({ code: pass.passNumber });
+    expect(entryRes.status).toBe(200);
+    expect(entryRes.body.data.status).toBe(PASS_STATUSES.RETURNED);
+    expect(entryRes.body.data.allowedAction).toBeNull();
+  });
 });

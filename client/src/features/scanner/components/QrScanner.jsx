@@ -163,6 +163,7 @@ export default function QrScanner({ onScan }) {
         <p>Or enter the pass code manually to verify a student gate pass.</p>
         <Input
           label="Pass code"
+          placeholder="e.g. GP-2612-0001 or QR token"
           required
           value={code}
           onChange={(event) => setCode(event.target.value)}
