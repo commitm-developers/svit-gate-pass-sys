@@ -51,6 +51,14 @@ const schema = z.object({
       .min(0)
       .default(30 * 60 * 1000),
   ),
+  PASS_EARLY_CHECKIN_MS: z.preprocess(
+    emptyToUndefined,
+    z.coerce
+      .number()
+      .int()
+      .min(0)
+      .default(15 * 60 * 1000),
+  ),
   EMAIL_PROVIDER: z.preprocess(emptyToUndefined, z.enum(["console", "resend"]).default("console")),
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.preprocess(
@@ -132,6 +140,7 @@ export const env = Object.freeze({
   }),
   passExpiryIntervalMs: data.PASS_EXPIRY_INTERVAL_MS,
   passOverdueGraceMs: data.PASS_OVERDUE_GRACE_MS,
+  passEarlyCheckinMs: data.PASS_EARLY_CHECKIN_MS,
   email: Object.freeze({
     provider: data.EMAIL_PROVIDER,
     resendApiKey: data.RESEND_API_KEY || "",
