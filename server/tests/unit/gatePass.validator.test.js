@@ -76,5 +76,30 @@ describe("createPassSchema", () => {
         inTime: futureIso(2),
       }).success,
     ).toBe(false);
+    expect(
+      createPassSchema.safeParse({
+        destination: "x".repeat(201),
+        outTime: futureIso(1),
+        inTime: futureIso(2),
+      }).success,
+    ).toBe(false);
+  });
+
+  it("trims destination and treats empty destination as undefined", () => {
+    const valid = createPassSchema.safeParse({
+      destination: "  City Center  ",
+      outTime: futureIso(1),
+      inTime: futureIso(2),
+    });
+    expect(valid.success).toBe(true);
+    expect(valid.data.destination).toBe("City Center");
+
+    const empty = createPassSchema.safeParse({
+      destination: "",
+      outTime: futureIso(1),
+      inTime: futureIso(2),
+    });
+    expect(empty.success).toBe(true);
+    expect(empty.data.destination).toBeUndefined();
   });
 });

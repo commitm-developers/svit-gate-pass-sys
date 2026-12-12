@@ -44,6 +44,12 @@ const gatePassSchema = new mongoose.Schema(
       maxlength: 500,
       default: "",
     },
+    destination: {
+      type: String,
+      trim: true,
+      maxlength: 200,
+      default: "",
+    },
     validFrom: {
       type: Date,
       default: null,

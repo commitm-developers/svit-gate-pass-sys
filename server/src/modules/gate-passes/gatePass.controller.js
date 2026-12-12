@@ -10,6 +10,7 @@ export async function createPass(req, res) {
   const { pass, qrToken } = await createPassForStudent({
     studentId: req.user.id,
     purpose: req.body.purpose,
+    destination: req.body.destination,
     outTime: req.body.outTime,
     inTime: req.body.inTime,
   });

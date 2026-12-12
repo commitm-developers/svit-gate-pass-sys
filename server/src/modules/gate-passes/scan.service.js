@@ -124,7 +124,7 @@ async function buildStudentCard(pass) {
     // create-pass contract splits them.
     status: pass.status,
     reason: pass.purpose || "",
-    destination: pass.purpose || "",
+    destination: pass.destination || pass.purpose || "",
     allowedAction: ALLOWED_ACTION_BY_STATUS[pass.status],
   };
 }

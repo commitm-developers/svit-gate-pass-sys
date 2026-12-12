@@ -14,6 +14,10 @@ export const createPassSchema = z
       emptyToUndefined,
       z.string().trim().max(500, "Purpose must be at most 500 characters").optional(),
     ),
+    destination: z.preprocess(
+      emptyToUndefined,
+      z.string().trim().max(200, "Destination must be at most 200 characters").optional(),
+    ),
     outTime: z.coerce
       .date({ error: "Out time must be a valid date" })
       .refine((date) => date.getTime() > Date.now(), {
