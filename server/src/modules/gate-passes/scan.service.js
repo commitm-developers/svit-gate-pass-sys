@@ -138,9 +138,10 @@ export async function verifyPassForScan({
   let passIdForLog = null;
   let passStatusForLog = "";
   try {
-    // Signature + validity window (throws QR_INVALID / QR_EXPIRED /
-    // QR_NOT_YET_VALID with 401s from the QR service).
-    const verified = verifyQrToken(code);
+    // Signature + expiry (ignoring nbf for a moment so a cancelled or
+    // otherwise non-scannable future pass surfaces PASS_CANCELLED / etc.
+    // instead of QR_NOT_YET_VALID).
+    const verified = verifyQrToken(code, { ignoreNotBefore: true });
 
     if (!mongoose.Types.ObjectId.isValid(verified.passId)) {
       throw invalidQrError();
@@ -156,6 +157,14 @@ export async function verifyPassForScan({
     }
 
     assertPassScannable(pass);
+
+    if (verified.notBefore && verified.notBefore.getTime() > Date.now()) {
+      throw withScanContext(
+        new AppError(401, ERROR_CODES.QR_NOT_YET_VALID, "QR code is not yet valid"),
+        pass._id,
+        pass.status,
+      );
+    }
 
     const card = await buildStudentCard(pass);
 

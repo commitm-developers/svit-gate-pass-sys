@@ -149,7 +149,7 @@ describe("POST /api/v1/gate-passes", () => {
     expect(pass.status).toBe(PASS_STATUSES.GENERATED);
     expect(pass.student).toBe(student.user.id);
     expect(pass.purpose).toBe("Home visit");
-    expect(new Date(pass.validFrom).getTime()).toBe(outTime.getTime());
+    expect(new Date(pass.validFrom).getTime()).toBe(outTime.getTime() - env.passEarlyCheckinMs);
     expect(new Date(pass.expectedReturnAt).getTime()).toBe(inTime.getTime());
     // QR window ends at in-time + the default 30-minute grace.
     expect(new Date(pass.validTo).getTime()).toBe(inTime.getTime() + 30 * 60 * 1000);

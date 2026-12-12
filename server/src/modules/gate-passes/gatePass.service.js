@@ -100,11 +100,12 @@ export async function createPassForStudent({ studentId, purpose = "", outTime, i
     throw new AppError(409, ERROR_CODES.ACTIVE_PASS_EXISTS, "You already have an active gate pass");
   }
 
+  const validFrom = new Date(outTime.getTime() - env.passEarlyCheckinMs);
   const validTo = new Date(inTime.getTime() + env.passOverdueGraceMs);
   const pass = await createGatePass({
     student: studentId,
     purpose,
-    validFrom: outTime,
+    validFrom,
     validTo,
     expectedReturnAt: inTime,
   });

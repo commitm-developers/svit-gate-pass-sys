@@ -298,4 +298,19 @@ describe("POST /api/v1/gate-passes/verify", () => {
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe(ERROR_CODES.PASS_EXPIRED);
   });
+
+  it("rejects CANCELLED future passes with 409 PASS_CANCELLED instead of 401 QR_NOT_YET_VALID", async () => {
+    const student = await createStudentWithProfile();
+    const pass = await createPassFor(student.user.id, {
+      validFrom: new Date(Date.now() + HOUR_MS),
+      validTo: new Date(Date.now() + 3 * HOUR_MS),
+    });
+    await transitionPassStatus(pass, PASS_STATUSES.CANCELLED);
+    const security = await createUserCookie({ role: ROLES.SECURITY });
+
+    const res = await postVerify(security.cookie, signFor(pass));
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe(ERROR_CODES.PASS_CANCELLED);
+  });
 });
