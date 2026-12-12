@@ -3,6 +3,19 @@ import { z } from "zod";
 const USERNAME_PATTERN = /^[a-z0-9_.-]+$/;
 const PASSWORD_LETTER_PATTERN = /[A-Za-z]/;
 const PASSWORD_NUMBER_PATTERN = /[0-9]/;
+export const MAX_BCRYPT_PASSWORD_BYTES = 72;
+
+// bcrypt consumes at most 72 UTF-8 bytes; cap new passwords at 72 bytes so
+// trailing characters are never silently ignored during hashing.
+export const passwordPolicySchema = z
+  .string({ error: "Password is required" })
+  .min(8, "Password must be at least 8 characters")
+  .refine(
+    (password) => Buffer.byteLength(password, "utf8") <= MAX_BCRYPT_PASSWORD_BYTES,
+    `Password must be at most ${MAX_BCRYPT_PASSWORD_BYTES} bytes`,
+  )
+  .regex(PASSWORD_LETTER_PATTERN, "Password must contain at least one letter")
+  .regex(PASSWORD_NUMBER_PATTERN, "Password must contain at least one number");
 
 export const registerSchema = z.object({
   username: z
@@ -21,12 +34,7 @@ export const registerSchema = z.object({
     .toLowerCase()
     .max(254, "Email must be at most 254 characters")
     .email("Please provide a valid email address"),
-  password: z
-    .string({ error: "Password is required" })
-    .min(8, "Password must be at least 8 characters")
-    .max(128, "Password must be at most 128 characters")
-    .regex(PASSWORD_LETTER_PATTERN, "Password must contain at least one letter")
-    .regex(PASSWORD_NUMBER_PATTERN, "Password must contain at least one number"),
+  password: passwordPolicySchema,
   name: z
     .string()
     .trim()
@@ -50,3 +58,17 @@ export const loginSchema = z
     identifier: data.identifier ?? data.email ?? data.username,
     password: data.password,
   }));
+
+export const forgotPasswordSchema = z.object({
+  email: z
+    .string({ error: "Email is required" })
+    .trim()
+    .toLowerCase()
+    .max(254, "Email must be at most 254 characters")
+    .email("Please provide a valid email address"),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string({ error: "Reset token is required" }).trim().min(1, "Reset token is required"),
+  password: passwordPolicySchema,
+});

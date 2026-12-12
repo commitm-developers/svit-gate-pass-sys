@@ -7,6 +7,9 @@ function sanitizeStudentProfile(_doc, ret) {
   if (ret.user instanceof mongoose.Types.ObjectId) {
     ret.user = String(ret.user);
   }
+  if (ret.verifiedBy instanceof mongoose.Types.ObjectId) {
+    ret.verifiedBy = String(ret.verifiedBy);
+  }
   return ret;
 }
 
@@ -113,6 +116,27 @@ const studentProfileSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
       index: true,
+    },
+    verificationStatus: {
+      type: String,
+      enum: ["PENDING", "VERIFIED", "REJECTED"],
+      default: "PENDING",
+      index: true,
+    },
+    verificationRemarks: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
+    },
+    verifiedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    verifiedAt: {
+      type: Date,
+      default: null,
     },
   },
   {

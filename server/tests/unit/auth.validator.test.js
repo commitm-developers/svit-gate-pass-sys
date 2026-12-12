@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { loginSchema, registerSchema } from "../../src/modules/auth/auth.validator.js";
+import { createSecuritySchema } from "../../src/modules/admin/admin.validator.js";
+import {
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from "../../src/modules/auth/auth.validator.js";
 
 describe("registerSchema", () => {
   const validPayload = {
@@ -56,6 +61,36 @@ describe("registerSchema", () => {
     }
   });
 
+  it("enforces the 72-byte UTF-8 bcrypt limit on registration, reset, and security creation", () => {
+    const exact72Ascii = `a1${"b".repeat(70)}`;
+    expect(Buffer.byteLength(exact72Ascii, "utf8")).toBe(72);
+    expect(registerSchema.safeParse({ ...validPayload, password: exact72Ascii }).success).toBe(
+      true,
+    );
+
+    const over72Ascii = `a1${"b".repeat(71)}`;
+    expect(Buffer.byteLength(over72Ascii, "utf8")).toBe(73);
+    const asciiRes = registerSchema.safeParse({ ...validPayload, password: over72Ascii });
+    expect(asciiRes.success).toBe(false);
+    expect(asciiRes.error.issues[0].path).toEqual(["password"]);
+
+    // 20 characters total, but 2 + 18*4 = 74 UTF-8 bytes
+    const over72Utf8 = `a1${"😀".repeat(18)}`;
+    expect(over72Utf8.length).toBe(38);
+    expect(Buffer.byteLength(over72Utf8, "utf8")).toBe(74);
+    expect(registerSchema.safeParse({ ...validPayload, password: over72Utf8 }).success).toBe(false);
+    expect(
+      resetPasswordSchema.safeParse({ token: "reset-token", password: over72Utf8 }).success,
+    ).toBe(false);
+    expect(
+      createSecuritySchema.safeParse({
+        username: "guard_01",
+        email: "guard01@svit.edu.in",
+        password: over72Utf8,
+      }).success,
+    ).toBe(false);
+  });
+
   it("rejects an empty name when provided", () => {
     const result = registerSchema.safeParse({ ...validPayload, name: "   " });
     expect(result.success).toBe(false);
@@ -102,5 +137,13 @@ describe("loginSchema", () => {
     const result = loginSchema.safeParse({ identifier: "student_01" });
     expect(result.success).toBe(false);
     expect(result.error.issues[0].path).toEqual(["password"]);
+  });
+
+  it("still accepts >72-byte passwords on login for existing accounts", () => {
+    const result = loginSchema.safeParse({
+      identifier: "student_01",
+      password: `a1${"b".repeat(80)}`,
+    });
+    expect(result.success).toBe(true);
   });
 });
