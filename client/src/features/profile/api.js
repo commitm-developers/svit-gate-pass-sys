@@ -10,3 +10,21 @@ export async function updateProfile(profile) {
   const { data } = await api.put("/profile", profile);
   return data.data;
 }
+
+export async function uploadLivePhoto(file) {
+  const formData = new FormData();
+  formData.append("photo", file);
+  const { data } = await api.post("/profile/photo", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data.data;
+}
+
+export async function uploadHostelCertificate(file) {
+  const formData = new FormData();
+  formData.append("certificate", file);
+  const { data } = await api.post("/profile/certificate", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data.data;
+}
