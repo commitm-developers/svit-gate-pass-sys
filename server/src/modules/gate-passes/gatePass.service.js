@@ -117,12 +117,13 @@ export async function createPassForStudent({
     );
   }
 
+  const validFrom = new Date(outTime.getTime() - env.passEarlyCheckinMs);
   const validTo = new Date(inTime.getTime() + env.passOverdueGraceMs);
   const pass = await createGatePass({
     student: studentId,
     purpose,
     destination,
-    validFrom: outTime,
+    validFrom,
     validTo,
     expectedReturnAt: inTime,
   });

@@ -1,13 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminDashboardPage from "../src/pages/admin/AdminDashboardPage.jsx";
-import { getAdminSummary } from "../src/features/dashboard/api.js";
+import { exportGatePassesCsv, getAdminSummary } from "../src/features/dashboard/api.js";
 
 vi.mock("../src/features/dashboard/api.js", () => ({
   getDashboardStats: vi.fn(),
   getAdminSummary: vi.fn(),
   getCurrentlyOut: vi.fn(),
+  exportGatePassesCsv: vi.fn(),
 }));
 
 const SUMMARY = {
@@ -86,5 +87,28 @@ describe("AdminDashboardPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
 
     expect(await screen.findByText("Total strength")).toBeInTheDocument();
+  });
+
+  it("triggers CSV export when Export CSV is clicked", async () => {
+    getAdminSummary.mockResolvedValue(SUMMARY);
+    exportGatePassesCsv.mockResolvedValue({
+      blob: new Blob(["passNumber\nGP-2612-0001\n"], { type: "text/csv" }),
+      filename: "gate-passes-all-all.csv",
+    });
+    const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:csv");
+    const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+
+    renderAdminPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /export csv/i }));
+
+    await waitFor(() => {
+      expect(exportGatePassesCsv).toHaveBeenCalledTimes(1);
+    });
+    expect(createObjectURL).toHaveBeenCalled();
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:csv");
+
+    createObjectURL.mockRestore();
+    revokeObjectURL.mockRestore();
   });
 });

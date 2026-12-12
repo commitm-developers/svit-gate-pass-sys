@@ -19,6 +19,7 @@ const links = {
     ["Dashboard", ROUTES.ADMIN],
     ["Students", ROUTES.STUDENTS],
     ["Security staff", ROUTES.SECURITY_STAFF],
+    ["My profile", ROUTES.ADMIN_PROFILE],
   ],
 };
 

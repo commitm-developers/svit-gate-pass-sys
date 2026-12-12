@@ -276,4 +276,46 @@ describe("Admin security accounts API", () => {
       expect(res.body.data.user.role).toBe(ROLES.STUDENT);
     });
   });
+
+  describe("GET /api/v1/admin/security/:id and POST /reset-password", () => {
+    it("returns security account detail and resets password with session revocation", async () => {
+      const { cookie } = await createAndAuthCookie({ role: ROLES.ADMIN });
+      const created = await request(app)
+        .post("/api/v1/admin/security")
+        .set("Cookie", cookie)
+        .send(securityPayload);
+      const guardId = created.body.data.user.id;
+
+      const detailRes = await request(app)
+        .get(`/api/v1/admin/security/${guardId}`)
+        .set("Cookie", cookie);
+      expect(detailRes.status).toBe(200);
+      expect(detailRes.body.data.security.user.id).toBe(guardId);
+      expect(detailRes.body.data.security.profile).toBeNull();
+
+      const loginBefore = await request(app).post("/api/v1/auth/login").send({
+        identifier: securityPayload.username,
+        password: securityPayload.password,
+      });
+      const guardCookie = loginBefore.headers["set-cookie"];
+
+      const resetRes = await request(app)
+        .post(`/api/v1/admin/security/${guardId}/reset-password`)
+        .set("Cookie", cookie)
+        .send({ password: "NewGuardPass1" });
+      expect(resetRes.status).toBe(200);
+      expect(resetRes.body.data.user.id).toBe(guardId);
+
+      // Old cookie is revoked
+      const meAfter = await request(app).get("/api/v1/auth/me").set("Cookie", guardCookie);
+      expect(meAfter.status).toBe(401);
+
+      // New password works
+      const loginAfter = await request(app).post("/api/v1/auth/login").send({
+        identifier: securityPayload.username,
+        password: "NewGuardPass1",
+      });
+      expect(loginAfter.status).toBe(200);
+    });
+  });
 });
