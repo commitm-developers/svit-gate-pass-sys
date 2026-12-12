@@ -1,3 +1,4 @@
+import { env } from "../../config/env.js";
 import { ERROR_CODES } from "../../constants/errorCodes.js";
 import { AppError } from "../../utils/AppError.js";
 import { StudentProfile } from "./studentProfile.model.js";
@@ -100,6 +101,10 @@ function formatProfileResponse(profileDoc, user) {
         parentName: "",
         livePhoto: { url: "", publicId: "", capturedAt: null },
         hostelCertificate: { url: "", publicId: "", mimeType: "", uploadedAt: null },
+        verificationStatus: "PENDING",
+        verificationRemarks: "",
+        verifiedBy: null,
+        verifiedAt: null,
       };
 
   base.livePhoto = withFreshSignedUrl(base.livePhoto, "image");
@@ -115,6 +120,9 @@ function formatProfileResponse(profileDoc, user) {
     enrollmentNumber: base.enrollmentNumber ?? null,
     username: user.username,
     email: user.email,
+    verificationStatus: base.verificationStatus || "PENDING",
+    verificationRemarks: base.verificationRemarks || "",
+    verifiedAt: base.verifiedAt ?? null,
     isComplete,
     missingFields,
   };
@@ -176,6 +184,14 @@ async function getOrCreateProfile(user) {
   return profile;
 }
 
+function resetVerificationIfEnabled(profile) {
+  if (!env.requireProfileVerification) return;
+  profile.verificationStatus = "PENDING";
+  profile.verificationRemarks = "";
+  profile.verifiedBy = null;
+  profile.verifiedAt = null;
+}
+
 export async function updateLivePhoto(user, file) {
   if (!file?.buffer) {
     throw new AppError(400, ERROR_CODES.FILE_REQUIRED, "A photo file is required");
@@ -192,6 +208,7 @@ export async function updateLivePhoto(user, file) {
     format: uploaded.format,
     capturedAt: new Date(),
   };
+  resetVerificationIfEnabled(profile);
   await profile.save();
 
   return formatProfileResponse(profile, user);
@@ -214,6 +231,7 @@ export async function updateHostelCertificate(user, file) {
     mimeType: file.mimetype,
     uploadedAt: new Date(),
   };
+  resetVerificationIfEnabled(profile);
   await profile.save();
 
   return formatProfileResponse(profile, user);
