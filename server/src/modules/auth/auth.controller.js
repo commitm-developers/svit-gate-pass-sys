@@ -6,7 +6,9 @@ import {
   registerStudent,
   requestPasswordReset,
   resetPassword as resetUserPassword,
+  revokeSessionsForToken,
 } from "./auth.service.js";
+import { parseCookies } from "../../middleware/auth.middleware.js";
 
 export async function register(req, res) {
   const user = await registerStudent(req.body);
@@ -33,7 +35,9 @@ export async function getMe(req, res) {
   });
 }
 
-export async function logout(_req, res) {
+export async function logout(req, res) {
+  const cookies = parseCookies(req.headers.cookie);
+  await revokeSessionsForToken(cookies[AUTH_COOKIE_NAME]);
   clearAuthCookie(res);
   res.status(200).json({
     success: true,
