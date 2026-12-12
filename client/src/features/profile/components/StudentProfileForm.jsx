@@ -57,6 +57,7 @@ export default function StudentProfileForm() {
   const [formError, setFormError] = useState("");
   const [photoError, setPhotoError] = useState("");
   const [certificateError, setCertificateError] = useState("");
+  const [certificateProgress, setCertificateProgress] = useState(null);
 
   useEffect(() => {
     if (profile) {
@@ -146,13 +147,20 @@ export default function StudentProfileForm() {
   async function handleCertificateChange(file) {
     if (!file) return;
     setCertificateError("");
+    setCertificateProgress(0);
     try {
-      await uploadCertificate.mutateAsync(file);
+      await uploadCertificate.mutateAsync({
+        file,
+        onProgress: (percent) => setCertificateProgress(percent),
+      });
+      setCertificateProgress(100);
       toast.success("Hostel certificate uploaded.");
     } catch (error) {
       const parsed = extractProfileApiError(error);
       setCertificateError(parsed.message);
       toast.error(parsed.message);
+    } finally {
+      setCertificateProgress(null);
     }
   }
 
@@ -327,6 +335,7 @@ export default function StudentProfileForm() {
               onChange={handleCertificateChange}
               existingCertificate={profile?.hostelCertificate}
               isUploading={uploadCertificate.isPending}
+              uploadProgress={certificateProgress}
               error={certificateError}
             />
           </div>

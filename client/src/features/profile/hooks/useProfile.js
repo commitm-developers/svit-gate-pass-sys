@@ -30,7 +30,12 @@ export function useUploadLivePhoto() {
 export function useUploadHostelCertificate() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (file) => uploadHostelCertificate(file),
+    mutationFn: (input) => {
+      if (input && typeof input === "object" && "file" in input) {
+        return uploadHostelCertificate(input.file, input.onProgress);
+      }
+      return uploadHostelCertificate(input);
+    },
     onSuccess: (data) => {
       queryClient.setQueryData(PROFILE_QUERY_KEY, data);
     },

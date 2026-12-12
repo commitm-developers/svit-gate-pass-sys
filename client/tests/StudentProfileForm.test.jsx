@@ -352,7 +352,10 @@ describe("StudentProfileForm", () => {
     fireEvent.change(fileInput, { target: { files: [pdfFile] } });
 
     await waitFor(() => {
-      expect(profileApi.uploadHostelCertificate).toHaveBeenCalledWith(pdfFile);
+      expect(profileApi.uploadHostelCertificate).toHaveBeenCalledWith(
+        pdfFile,
+        expect.any(Function),
+      );
     });
 
     expect(await screen.findByRole("status")).toHaveTextContent(/100% complete/i);

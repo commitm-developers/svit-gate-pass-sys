@@ -194,9 +194,13 @@ export function extractProfileApiError(error) {
   return { message, fieldErrors };
 }
 
+const ALLOWED_CERTIFICATE_EXTENSIONS = /\.(pdf|jpe?g|png)$/i;
+
 export function validateCertificateFile(file) {
   if (!file) return "Please select a certificate file.";
-  if (!ALLOWED_CERTIFICATE_TYPES.includes(file.type)) {
+  const hasValidMime = ALLOWED_CERTIFICATE_TYPES.includes(file.type);
+  const hasValidExt = !file.name || ALLOWED_CERTIFICATE_EXTENSIONS.test(file.name);
+  if (!hasValidMime || !hasValidExt) {
     return "Certificate must be a PDF, JPG, or PNG file.";
   }
   if (file.size > MAX_CERTIFICATE_BYTES) {

@@ -20,11 +20,16 @@ export async function uploadLivePhoto(file) {
   return data.data;
 }
 
-export async function uploadHostelCertificate(file) {
+export async function uploadHostelCertificate(file, onProgress) {
   const formData = new FormData();
   formData.append("certificate", file);
   const { data } = await api.post("/profile/certificate", formData, {
     headers: { "Content-Type": "multipart/form-data" },
+    onUploadProgress: (progressEvent) => {
+      if (!onProgress || !progressEvent.total) return;
+      const percent = Math.min(100, Math.round((progressEvent.loaded / progressEvent.total) * 100));
+      onProgress(percent);
+    },
   });
   return data.data;
 }
