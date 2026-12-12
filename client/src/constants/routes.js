@@ -12,6 +12,7 @@ export const ROUTES = Object.freeze({
   SCANNER: "/security/scanner",
   SECURITY_PROFILE: "/security/profile",
   ADMIN: "/admin",
+  ADMIN_PROFILE: "/admin/profile",
   STUDENTS: "/admin/students",
   SECURITY_STAFF: "/admin/security-staff",
 });
