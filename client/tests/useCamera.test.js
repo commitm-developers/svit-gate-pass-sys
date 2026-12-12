@@ -138,4 +138,37 @@ describe("useCamera", () => {
 
     expect(result.current.error).toMatch(/permission was denied/i);
   });
+
+  it("stops a stream that resolves after unmount instead of leaking it", async () => {
+    const stopTrack = vi.fn();
+    const fakeStream = { getTracks: () => [{ stop: stopTrack }] };
+    let resolveMedia;
+    const getUserMedia = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveMedia = resolve;
+        }),
+    );
+
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: { getUserMedia },
+      configurable: true,
+    });
+
+    const { result, unmount } = renderHook(() => useCamera());
+
+    let startPromise;
+    act(() => {
+      startPromise = result.current.start();
+    });
+    unmount();
+
+    await act(async () => {
+      resolveMedia(fakeStream);
+      await startPromise;
+    });
+
+    expect(stopTrack).toHaveBeenCalledTimes(1);
+    expect(result.current.stream).toBeNull();
+  });
 });

@@ -1,43 +1,73 @@
-import { createContext, useCallback, useMemo, useState } from "react";
+import { createContext, useCallback, useEffect, useMemo, useState } from "react";
 import * as authApi from "./api.js";
 
 export const AuthContext = createContext(null);
 
-function getSavedUser() {
-  try {
-    const value = localStorage.getItem("svit.user");
-    return value ? JSON.parse(value) : null;
-  } catch {
-    localStorage.removeItem("svit.user");
-    return null;
-  }
-}
-
+// Session state is driven by the server's httpOnly auth cookie:
+// the user is restored from GET /auth/me on load (never from
+// localStorage), and cleared whenever the API answers 401
+// (axios dispatches "auth:expired" — see services/axios.js).
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(getSavedUser);
-  const [isLoading] = useState(false);
+  const [user, setUser] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const saveSession = useCallback((response) => {
-    const { token, accessToken, user: nextUser } = response;
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const data = await authApi.me();
+        if (!cancelled) {
+          setUser(data?.user ?? null);
+        }
+      } catch {
+        if (!cancelled) {
+          setUser(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const onExpired = () => setUser(null);
+    window.addEventListener("auth:expired", onExpired);
+    return () => window.removeEventListener("auth:expired", onExpired);
+  }, []);
+
+  const applyAuthResponse = useCallback((data) => {
+    const nextUser = data?.user;
     if (!nextUser) throw new Error("The server response did not include a user.");
-    if (token || accessToken) localStorage.setItem("svit.accessToken", token || accessToken);
-    localStorage.setItem("svit.user", JSON.stringify(nextUser));
     setUser(nextUser);
     return nextUser;
   }, []);
 
   const signIn = useCallback(
-    async (credentials) => saveSession(await authApi.login(credentials)),
-    [saveSession],
+    async (credentials) => applyAuthResponse(await authApi.login(credentials)),
+    [applyAuthResponse],
   );
+
   const signUp = useCallback(
-    async (details) => saveSession(await authApi.register(details)),
-    [saveSession],
+    async (details) => applyAuthResponse(await authApi.register(details)),
+    [applyAuthResponse],
   );
-  const logout = useCallback(() => {
-    localStorage.removeItem("svit.accessToken");
-    localStorage.removeItem("svit.user");
-    setUser(null);
+
+  const logout = useCallback(async () => {
+    try {
+      await authApi.logout();
+    } catch {
+      // Clearing local state below is what guarantees sign-out in the
+      // UI, even if the request itself fails (e.g. already expired).
+    } finally {
+      setUser(null);
+    }
   }, []);
 
   const value = useMemo(

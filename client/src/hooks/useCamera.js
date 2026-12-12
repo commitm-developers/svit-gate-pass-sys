@@ -26,6 +26,7 @@ function stopMediaStream(mediaStream, videoEl) {
 export function useCamera({ facingMode = "user" } = {}) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+  const mountedRef = useRef(false);
   const [error, setError] = useState("");
   const [stream, setStream] = useState(null);
   const [isStarting, setIsStarting] = useState(false);
@@ -66,6 +67,13 @@ export function useCamera({ facingMode = "user" } = {}) {
         }
       }
 
+      if (!mountedRef.current) {
+        // Unmounted while getUserMedia was pending: stop the late
+        // stream right away instead of leaking a live camera.
+        stopMediaStream(nextStream, null);
+        return null;
+      }
+
       streamRef.current = nextStream;
       setStream(nextStream);
 
@@ -86,7 +94,13 @@ export function useCamera({ facingMode = "user" } = {}) {
     }
   }, [facingMode]);
 
-  useEffect(() => () => stop(), [stop]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      stop();
+    };
+  }, [stop]);
 
   return { videoRef, stream, error, isStarting, start, stop };
 }

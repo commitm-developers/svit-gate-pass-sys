@@ -1,11 +1,46 @@
+import { useEffect, useState } from "react";
+import QRCode from "qrcode";
+
+// Renders a scannable QR image for a gate-pass token. The token
+// itself is never put in text/aria labels.
 export default function QrView({ value }) {
+  const [qrDataUrl, setQrDataUrl] = useState("");
+
+  useEffect(() => {
+    if (!value) {
+      setQrDataUrl("");
+      return undefined;
+    }
+
+    let cancelled = false;
+    QRCode.toDataURL(value, { width: 512, margin: 1, errorCorrectionLevel: "M" })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl("");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [value]);
+
+  if (!value) {
+    return (
+      <div className="qr-view" role="img" aria-label="QR code not available">
+        <span>QR code will appear after creating the pass</span>
+      </div>
+    );
+  }
+
   return (
-    <div
-      className="qr-view"
-      role="img"
-      aria-label={value ? `Pass code ${value}` : "QR code not available"}
-    >
-      <span>{value || "QR code will appear after approval"}</span>
+    <div className="qr-view">
+      {qrDataUrl ? (
+        <img src={qrDataUrl} alt="Gate pass QR code" className="qr-view-image" />
+      ) : (
+        <span role="status">Preparing QR code...</span>
+      )}
     </div>
   );
 }
