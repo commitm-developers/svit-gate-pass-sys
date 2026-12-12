@@ -79,6 +79,13 @@ export async function createPassForStudent({ studentId, purpose = "", outTime, i
       "Complete your profile before creating a gate pass",
     );
   }
+  if (env.requireProfileVerification && profile.verificationStatus !== "VERIFIED") {
+    throw new AppError(
+      403,
+      ERROR_CODES.PROFILE_NOT_VERIFIED,
+      "Your profile must be verified by an admin before creating a gate pass",
+    );
+  }
 
   // Check-then-create: two simultaneous requests could both pass this
   // check. A DB-level partial unique index is the follow-up if that

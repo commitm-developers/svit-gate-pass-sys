@@ -48,3 +48,24 @@ export const listSecurityQuerySchema = z.object({
 export const securityIdParamSchema = z.object({
   id: z.string().regex(OBJECT_ID_PATTERN, "Invalid security account ID"),
 });
+
+export const listStudentsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  search: z.string().trim().max(100).optional(),
+  verificationStatus: z.enum(["PENDING", "VERIFIED", "REJECTED"]).optional(),
+});
+
+export const studentIdParamSchema = z.object({
+  id: z.string().regex(OBJECT_ID_PATTERN, "Invalid student ID"),
+});
+
+export const verifyStudentSchema = z
+  .object({
+    status: z.enum(["VERIFIED", "REJECTED"]),
+    remarks: z.string().trim().max(500).optional().default(""),
+  })
+  .refine((data) => data.status !== "REJECTED" || data.remarks.length > 0, {
+    path: ["remarks"],
+    message: "Remarks are required when rejecting a profile",
+  });
