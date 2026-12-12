@@ -33,3 +33,27 @@ export async function uploadHostelCertificate(file, onProgress) {
   });
   return data.data;
 }
+
+export async function getStaffProfile() {
+  const { data } = await api.get("/staff-profile");
+  return data.data;
+}
+
+export async function updateStaffProfile(profile) {
+  const { data } = await api.put("/staff-profile", profile);
+  return data.data;
+}
+
+export async function uploadStaffIdCardPhoto(file, onProgress) {
+  const formData = new FormData();
+  formData.append("photo", file);
+  const { data } = await api.post("/staff-profile/id-card-photo", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+    onUploadProgress: (progressEvent) => {
+      if (!onProgress || !progressEvent.total) return;
+      const percent = Math.min(100, Math.round((progressEvent.loaded / progressEvent.total) * 100));
+      onProgress(percent);
+    },
+  });
+  return data.data;
+}
