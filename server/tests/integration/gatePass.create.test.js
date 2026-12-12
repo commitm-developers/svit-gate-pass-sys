@@ -218,4 +218,24 @@ describe("POST /api/v1/gate-passes", () => {
 
     expect(await GatePass.countDocuments({ student: student.user.id })).toBe(0);
   });
+
+  it("persists destination when provided and rejects durations exceeding PASS_MAX_DURATION_MS", async () => {
+    const student = await createUserCookie();
+    await completeProfile(student.user.id);
+
+    const tooLong = futurePayload({
+      outTime: new Date(Date.now() + HOUR_MS).toISOString(),
+      inTime: new Date(Date.now() + 8 * 24 * HOUR_MS).toISOString(),
+    }).body;
+    const tooLongRes = await postPass(student.cookie, tooLong);
+    expect(tooLongRes.status).toBe(400);
+    expect(tooLongRes.body.error.code).toBe(ERROR_CODES.VALIDATION_ERROR);
+
+    const validRes = await postPass(student.cookie, {
+      ...futurePayload().body,
+      destination: "Nashik Railway Station",
+    });
+    expect(validRes.status).toBe(201);
+    expect(validRes.body.data.pass.destination).toBe("Nashik Railway Station");
+  });
 });

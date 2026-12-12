@@ -46,6 +46,7 @@ export async function generatePassNumber(date = new Date()) {
 export async function createGatePass({
   student,
   purpose = "",
+  destination = "",
   validFrom = null,
   validTo = null,
   expectedReturnAt = null,
@@ -58,6 +59,7 @@ export async function createGatePass({
     passNumber,
     student,
     purpose,
+    destination,
     validFrom,
     validTo,
     expectedReturnAt,
@@ -70,7 +72,13 @@ export async function createGatePass({
 // then issues the pass and its QR token. The QR window ends at the
 // expected return time plus the overdue grace period — the same moment
 // the cron job would flag an OUT pass OVERDUE (see passExpiry.job.js).
-export async function createPassForStudent({ studentId, purpose = "", outTime, inTime }) {
+export async function createPassForStudent({
+  studentId,
+  purpose = "",
+  destination = "",
+  outTime,
+  inTime,
+}) {
   const profile = await getOwnProfile({ id: studentId });
   if (!profile.isComplete) {
     throw new AppError(
@@ -100,11 +108,21 @@ export async function createPassForStudent({ studentId, purpose = "", outTime, i
     throw new AppError(409, ERROR_CODES.ACTIVE_PASS_EXISTS, "You already have an active gate pass");
   }
 
+  if (inTime.getTime() - outTime.getTime() > env.passMaxDurationMs) {
+    const maxHours = Math.round((env.passMaxDurationMs / (60 * 60 * 1000)) * 10) / 10;
+    throw new AppError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      `Pass duration cannot exceed ${maxHours} hours`,
+    );
+  }
+
   const validFrom = new Date(outTime.getTime() - env.passEarlyCheckinMs);
   const validTo = new Date(inTime.getTime() + env.passOverdueGraceMs);
   const pass = await createGatePass({
     student: studentId,
     purpose,
+    destination,
     validFrom,
     validTo,
     expectedReturnAt: inTime,
