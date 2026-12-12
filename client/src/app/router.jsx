@@ -1,26 +1,33 @@
+import { lazy, Suspense } from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import ProtectedRoute from "../routes/ProtectedRoute.jsx";
 import RoleRoute from "../routes/RoleRoute.jsx";
 import AppLayout from "../components/layout/AppLayout.jsx";
 import PublicLayout from "../components/layout/PublicLayout.jsx";
-import LoginPage from "../pages/public/LoginPage.jsx";
-import RegisterPage from "../pages/public/RegisterPage.jsx";
-import ForgotPasswordPage from "../pages/public/ForgotPasswordPage.jsx";
-import ResetPasswordPage from "../pages/public/ResetPasswordPage.jsx";
-import NotFoundPage from "../pages/public/NotFoundPage.jsx";
-import StudentDashboardPage from "../pages/student/StudentDashboardPage.jsx";
-import ProfilePage from "../pages/student/ProfilePage.jsx";
-import CreatePassPage from "../pages/student/CreatePassPage.jsx";
-import HistoryPage from "../pages/student/HistoryPage.jsx";
-import ScannerPage from "../pages/security/ScannerPage.jsx";
-import StaffDashboardPage from "../pages/security/StaffDashboardPage.jsx";
-import SecurityProfilePage from "../pages/security/SecurityProfilePage.jsx";
-import AdminDashboardPage from "../pages/admin/AdminDashboardPage.jsx";
-import StudentsPage from "../pages/admin/StudentsPage.jsx";
-import SecurityStaffPage from "../pages/admin/SecurityStaffPage.jsx";
+import Loader from "../components/ui/Loader.jsx";
 import { ROLES } from "../constants/roles.js";
 import { ROUTES } from "../constants/routes.js";
 import { useAuth } from "../features/auth/hooks/useAuth.js";
+
+const LoginPage = lazy(() => import("../pages/public/LoginPage.jsx"));
+const RegisterPage = lazy(() => import("../pages/public/RegisterPage.jsx"));
+const ForgotPasswordPage = lazy(() => import("../pages/public/ForgotPasswordPage.jsx"));
+const ResetPasswordPage = lazy(() => import("../pages/public/ResetPasswordPage.jsx"));
+const NotFoundPage = lazy(() => import("../pages/public/NotFoundPage.jsx"));
+const StudentDashboardPage = lazy(() => import("../pages/student/StudentDashboardPage.jsx"));
+const ProfilePage = lazy(() => import("../pages/student/ProfilePage.jsx"));
+const CreatePassPage = lazy(() => import("../pages/student/CreatePassPage.jsx"));
+const HistoryPage = lazy(() => import("../pages/student/HistoryPage.jsx"));
+const ScannerPage = lazy(() => import("../pages/security/ScannerPage.jsx"));
+const StaffDashboardPage = lazy(() => import("../pages/security/StaffDashboardPage.jsx"));
+const SecurityProfilePage = lazy(() => import("../pages/security/SecurityProfilePage.jsx"));
+const AdminDashboardPage = lazy(() => import("../pages/admin/AdminDashboardPage.jsx"));
+const StudentsPage = lazy(() => import("../pages/admin/StudentsPage.jsx"));
+const SecurityStaffPage = lazy(() => import("../pages/admin/SecurityStaffPage.jsx"));
+
+function withSuspense(element) {
+  return <Suspense fallback={<Loader label="Loading page..." />}>{element}</Suspense>;
+}
 
 function HomeRedirect() {
   const { user } = useAuth();
@@ -33,10 +40,10 @@ export const router = createBrowserRouter([
   {
     element: <PublicLayout />,
     children: [
-      { path: ROUTES.LOGIN, element: <LoginPage /> },
-      { path: ROUTES.REGISTER, element: <RegisterPage /> },
-      { path: ROUTES.FORGOT_PASSWORD, element: <ForgotPasswordPage /> },
-      { path: ROUTES.RESET_PASSWORD, element: <ResetPasswordPage /> },
+      { path: ROUTES.LOGIN, element: withSuspense(<LoginPage />) },
+      { path: ROUTES.REGISTER, element: withSuspense(<RegisterPage />) },
+      { path: ROUTES.FORGOT_PASSWORD, element: withSuspense(<ForgotPasswordPage />) },
+      { path: ROUTES.RESET_PASSWORD, element: withSuspense(<ResetPasswordPage />) },
     ],
   },
   {
@@ -49,31 +56,31 @@ export const router = createBrowserRouter([
           {
             element: <RoleRoute allowedRoles={[ROLES.STUDENT]} />,
             children: [
-              { path: ROUTES.STUDENT, element: <StudentDashboardPage /> },
-              { path: ROUTES.PROFILE, element: <ProfilePage /> },
-              { path: ROUTES.CREATE_PASS, element: <CreatePassPage /> },
-              { path: ROUTES.HISTORY, element: <HistoryPage /> },
+              { path: ROUTES.STUDENT, element: withSuspense(<StudentDashboardPage />) },
+              { path: ROUTES.PROFILE, element: withSuspense(<ProfilePage />) },
+              { path: ROUTES.CREATE_PASS, element: withSuspense(<CreatePassPage />) },
+              { path: ROUTES.HISTORY, element: withSuspense(<HistoryPage />) },
             ],
           },
           {
             element: <RoleRoute allowedRoles={[ROLES.SECURITY]} />,
             children: [
-              { path: ROUTES.SECURITY, element: <StaffDashboardPage /> },
-              { path: ROUTES.SCANNER, element: <ScannerPage /> },
-              { path: ROUTES.SECURITY_PROFILE, element: <SecurityProfilePage /> },
+              { path: ROUTES.SECURITY, element: withSuspense(<StaffDashboardPage />) },
+              { path: ROUTES.SCANNER, element: withSuspense(<ScannerPage />) },
+              { path: ROUTES.SECURITY_PROFILE, element: withSuspense(<SecurityProfilePage />) },
             ],
           },
           {
             element: <RoleRoute allowedRoles={[ROLES.ADMIN]} />,
             children: [
-              { path: ROUTES.ADMIN, element: <AdminDashboardPage /> },
-              { path: ROUTES.STUDENTS, element: <StudentsPage /> },
-              { path: ROUTES.SECURITY_STAFF, element: <SecurityStaffPage /> },
+              { path: ROUTES.ADMIN, element: withSuspense(<AdminDashboardPage />) },
+              { path: ROUTES.STUDENTS, element: withSuspense(<StudentsPage />) },
+              { path: ROUTES.SECURITY_STAFF, element: withSuspense(<SecurityStaffPage />) },
             ],
           },
         ],
       },
     ],
   },
-  { path: "*", element: <NotFoundPage /> },
+  { path: "*", element: withSuspense(<NotFoundPage />) },
 ]);
