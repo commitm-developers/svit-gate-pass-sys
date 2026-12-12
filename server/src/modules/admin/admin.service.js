@@ -65,7 +65,7 @@ export async function listSecurityAccounts({ page, limit, isActive }) {
 export async function deactivateSecurityAccount(id) {
   const user = await User.findOneAndUpdate(
     { _id: id, role: ROLES.SECURITY },
-    { isActive: false },
+    { $set: { isActive: false }, $inc: { tokenVersion: 1 } },
     { returnDocument: "after" },
   );
 

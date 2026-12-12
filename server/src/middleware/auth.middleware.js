@@ -5,7 +5,7 @@ import { AUTH_COOKIE_NAME } from "../modules/auth/auth.service.js";
 import { User } from "../modules/auth/user.model.js";
 import { AppError } from "../utils/AppError.js";
 
-function parseCookies(cookieHeader) {
+export function parseCookies(cookieHeader) {
   if (!cookieHeader || typeof cookieHeader !== "string") {
     return {};
   }
@@ -59,6 +59,12 @@ export async function authenticate(req, _res, next) {
           "Account is inactive. Please contact an administrator.",
         ),
       );
+    }
+
+    const tokenVersion = decoded.tokenVersion ?? 0;
+    const userTokenVersion = user.tokenVersion ?? 0;
+    if (tokenVersion !== userTokenVersion) {
+      return next(new AppError(401, ERROR_CODES.UNAUTHORIZED, "Session has been revoked"));
     }
 
     req.user = user.toJSON();
