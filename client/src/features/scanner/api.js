@@ -17,6 +17,11 @@ export async function confirmEntry(code) {
   return data.data;
 }
 
+export async function searchPass(query) {
+  const { data } = await api.post("/gate-passes/verify/search", { query });
+  return data.data;
+}
+
 export async function searchStudent(query) {
   const { data } = await api.get("/students/search", { params: { query } });
   return data.data;
