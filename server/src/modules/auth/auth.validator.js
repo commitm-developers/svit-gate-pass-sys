@@ -50,3 +50,22 @@ export const loginSchema = z
     identifier: data.identifier ?? data.email ?? data.username,
     password: data.password,
   }));
+
+export const forgotPasswordSchema = z.object({
+  email: z
+    .string({ error: "Email is required" })
+    .trim()
+    .toLowerCase()
+    .max(254, "Email must be at most 254 characters")
+    .email("Please provide a valid email address"),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string({ error: "Reset token is required" }).trim().min(1, "Reset token is required"),
+  password: z
+    .string({ error: "Password is required" })
+    .min(8, "Password must be at least 8 characters")
+    .max(128, "Password must be at most 128 characters")
+    .regex(PASSWORD_LETTER_PATTERN, "Password must contain at least one letter")
+    .regex(PASSWORD_NUMBER_PATTERN, "Password must contain at least one number"),
+});

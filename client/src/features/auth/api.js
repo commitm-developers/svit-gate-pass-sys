@@ -23,3 +23,13 @@ export async function logout() {
   const { data } = await api.post("/auth/logout");
   return data.data;
 }
+
+export async function forgotPassword(email) {
+  const { data } = await api.post("/auth/forgot-password", { email });
+  return data.data;
+}
+
+export async function resetPassword({ token, password }) {
+  const { data } = await api.post("/auth/reset-password", { token, password });
+  return data.data;
+}

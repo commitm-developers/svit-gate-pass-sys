@@ -4,6 +4,8 @@ import {
   getAuthCookieOptions,
   loginUser,
   registerStudent,
+  requestPasswordReset,
+  resetPassword as resetUserPassword,
 } from "./auth.service.js";
 
 export async function register(req, res) {
@@ -36,5 +38,21 @@ export async function logout(_req, res) {
   res.status(200).json({
     success: true,
     data: {},
+  });
+}
+
+export async function forgotPassword(req, res) {
+  const data = await requestPasswordReset(req.body);
+  res.status(200).json({
+    success: true,
+    data,
+  });
+}
+
+export async function resetPassword(req, res) {
+  const data = await resetUserPassword(req.body);
+  res.status(200).json({
+    success: true,
+    data,
   });
 }
