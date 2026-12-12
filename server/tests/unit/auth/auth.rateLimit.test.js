@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
 import { env } from "../../../src/config/env.js";
 import { ERROR_CODES } from "../../../src/constants/errorCodes.js";
-import { createRateLimiter } from "../../../src/modules/auth/auth.rateLimit.js";
+import {
+  createRateLimiter,
+  getIpAndAccountKeys,
+} from "../../../src/modules/auth/auth.rateLimit.js";
 import { AppError } from "../../../src/utils/AppError.js";
 
 function createMockRes() {
@@ -106,5 +109,32 @@ describe("createRateLimiter", () => {
     );
     expect(next2.mock.calls[0][0]).toBeInstanceOf(AppError);
     expect(next2.mock.calls[0][0].status).toBe(429);
+  });
+
+  it("throttles distributed credential stuffing by account identifier across different IPs", () => {
+    const limiter = createRateLimiter({
+      windowMs: 60_000,
+      max: 2,
+      getKeys: getIpAndAccountKeys,
+    });
+
+    const next1 = vi.fn();
+    limiter({ ip: "198.51.100.1", body: { identifier: "  Target_User " } }, createMockRes(), next1);
+    expect(next1).toHaveBeenCalledWith();
+
+    const next2 = vi.fn();
+    limiter({ ip: "198.51.100.2", body: { identifier: "target_user" } }, createMockRes(), next2);
+    expect(next2).toHaveBeenCalledWith();
+
+    // 3rd attempt from a 3rd IP against the same account must be blocked
+    const next3 = vi.fn();
+    limiter({ ip: "198.51.100.3", body: { email: "target_user" } }, createMockRes(), next3);
+    expect(next3.mock.calls[0][0]).toBeInstanceOf(AppError);
+    expect(next3.mock.calls[0][0].status).toBe(429);
+
+    // Non-string (NoSQL injection object) identifier is ignored safely
+    expect(getIpAndAccountKeys({ ip: "1.2.3.4", body: { identifier: { $ne: "" } } })).toEqual([
+      "ip:1.2.3.4",
+    ]);
   });
 });

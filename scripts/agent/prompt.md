@@ -4,8 +4,17 @@ You work on exactly ONE issue: #{{ISSUE_NUMBER}} ({{ISSUE_ID}}). You are already
 ## Read first (in this order)
 
 1. AGENTS.md (hard rules) and CONTRIBUTING.md
-2. The issue: `gh issue view {{ISSUE_NUMBER}}` (read only) and the PRD requirement IDs it names (ask the Lead for the PRD doc if you need passages; it is not in this repo — never guess missing requirements)
+2. The issue: `gh issue view {{ISSUE_NUMBER}}` (read only), then `docs/PRD.md`: the requirement IDs the issue names,
+   section 6 (workflow and statuses), section 7 (data model), section 9 (API). The "Conventions" box at the top of
+   docs/PRD.md overrides the rest.
 3. The module you will touch, and one finished module for conventions
+
+## API contract rule
+
+Many issues say "API contract: to be added". Derive it from PRD section 9 and the response shapes in AGENTS.md.
+For frontend issues, read the real routes, validators and controllers already in develop and use them exactly.
+If the backend you need does not exist yet, or the PRD and the code disagree, do not invent: finish with
+`STATUS: BLOCKED: <what is missing>`.
 
 ## Work
 
@@ -15,23 +24,17 @@ You work on exactly ONE issue: #{{ISSUE_NUMBER}} ({{ISSUE_ID}}). You are already
 3. Commit in small steps. Every commit message uses Conventional Commits and ends with the line
    `Refs: {{ISSUE_ID}}`. Git hooks run lint on commit. If a hook fails, fix the cause. Never bypass hooks.
 4. Run the checks yourself before you finish:
-   - If node_modules is missing, run `npm ci` in the touched app first. Never add a dependency the issue does not need.
    - backend: `cd server && npm run lint && npm test`
    - frontend: `cd client && npm run lint && npm test && npm run build`
-   - API work: start the server and check the main routes with curl against your local dev server only (never external URLs); report what you ran.
+   - API work: start the server and check the main routes with curl; report what you ran.
      Fix real causes (max 3 attempts). Never skip, delete or weaken a test.
-5. Write the PR description to `{{PR_BODY_PATH}}` (this file is not committed) following
-   `.github/pull_request_template.md` exactly:
+5. Write the PR description to `{{PR_BODY_PATH}}` (this file is not committed) with exactly these sections:
    - `## Summary` what and why
-   - `## Linked issue` with `Closes #{{ISSUE_NUMBER}}`, Issue ID, PRD requirement
-   - `## Type of change` and `## Area` boxes ticked honestly
+   - `Closes #{{ISSUE_NUMBER}}`
    - `## Acceptance criteria` the issue's checklist, each item mapped to the file or test that covers it
-   - `## How to test` exact commands (and login role for manual steps)
-   - `## Screenshots / recording (UI changes)` only when the change is visual
-   - `## API changes` endpoints/request/response/errors, or None
+   - `## How to test` exact commands
    - `## Reviewer: look here first` the 3 riskiest places in the diff
    - `## Left out / risks` new dependencies, unrelated problems you noticed but did not fix
-   - `## Checklist` copied from the template and ticked only where true
 
 ## You must NOT
 

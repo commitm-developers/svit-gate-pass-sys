@@ -1,8 +1,10 @@
+import crypto from "node:crypto";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { env } from "../../config/env.js";
 import { ERROR_CODES } from "../../constants/errorCodes.js";
 import { ROLES } from "../../constants/roles.js";
+import { sendPasswordResetEmail } from "../../services/email.service.js";
 import { AppError } from "../../utils/AppError.js";
 import { User } from "./user.model.js";
 
@@ -98,9 +100,79 @@ export async function loginUser({ identifier, password }) {
     );
   }
 
-  const token = jwt.sign({ sub: user.id, role: user.role }, env.jwtSecret, {
+  const tokenVersion = user.tokenVersion ?? 0;
+  const token = jwt.sign({ sub: user.id, role: user.role, tokenVersion }, env.jwtSecret, {
     expiresIn: env.jwtExpiresIn,
   });
 
   return { user: user.toJSON(), token };
+}
+
+export async function revokeSessionsForToken(token) {
+  if (!token || typeof token !== "string") return;
+  try {
+    const decoded = jwt.verify(token, env.jwtSecret);
+    if (!decoded?.sub) return;
+    const tokenVersion = decoded.tokenVersion ?? 0;
+    await User.findOneAndUpdate(
+      {
+        _id: decoded.sub,
+        $or: [
+          { tokenVersion },
+          ...(tokenVersion === 0 ? [{ tokenVersion: { $exists: false } }] : []),
+        ],
+      },
+      { $inc: { tokenVersion: 1 } },
+    );
+  } catch {
+    // Ignore invalid or expired tokens during logout so cookie clearing always succeeds.
+  }
+}
+
+function hashResetToken(token) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+const GENERIC_FORGOT_PASSWORD_MESSAGE =
+  "If an account with that email exists, a password reset link has been sent.";
+
+export async function requestPasswordReset({ email }) {
+  const user = await User.findOne({ email });
+  if (user && user.isActive) {
+    const rawToken = crypto.randomBytes(32).toString("hex");
+    user.passwordResetTokenHash = hashResetToken(rawToken);
+    user.passwordResetExpiresAt = new Date(Date.now() + env.passwordResetTokenTtlMs);
+    await user.save();
+
+    const baseUrl = (env.corsOrigins[0] || "http://localhost:5173").replace(/\/+$/, "");
+    const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
+    await sendPasswordResetEmail({ to: user.email, name: user.name, resetUrl });
+  }
+
+  return { message: GENERIC_FORGOT_PASSWORD_MESSAGE };
+}
+
+export async function resetPassword({ token, password }) {
+  const tokenHash = hashResetToken(token);
+  const passwordHash = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
+
+  const updatedUser = await User.findOneAndUpdate(
+    {
+      passwordResetTokenHash: tokenHash,
+      passwordResetExpiresAt: { $gt: new Date() },
+      isActive: true,
+    },
+    {
+      $set: { passwordHash },
+      $inc: { tokenVersion: 1 },
+      $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 },
+    },
+    { returnDocument: "after" },
+  );
+
+  if (!updatedUser) {
+    throw new AppError(400, ERROR_CODES.INVALID_VALUE, "Invalid or expired password reset token");
+  }
+
+  return { message: "Password has been reset successfully." };
 }
