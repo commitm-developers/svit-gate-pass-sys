@@ -100,11 +100,33 @@ export async function loginUser({ identifier, password }) {
     );
   }
 
-  const token = jwt.sign({ sub: user.id, role: user.role }, env.jwtSecret, {
+  const tokenVersion = user.tokenVersion ?? 0;
+  const token = jwt.sign({ sub: user.id, role: user.role, tokenVersion }, env.jwtSecret, {
     expiresIn: env.jwtExpiresIn,
   });
 
   return { user: user.toJSON(), token };
+}
+
+export async function revokeSessionsForToken(token) {
+  if (!token || typeof token !== "string") return;
+  try {
+    const decoded = jwt.verify(token, env.jwtSecret);
+    if (!decoded?.sub) return;
+    const tokenVersion = decoded.tokenVersion ?? 0;
+    await User.findOneAndUpdate(
+      {
+        _id: decoded.sub,
+        $or: [
+          { tokenVersion },
+          ...(tokenVersion === 0 ? [{ tokenVersion: { $exists: false } }] : []),
+        ],
+      },
+      { $inc: { tokenVersion: 1 } },
+    );
+  } catch {
+    // Ignore invalid or expired tokens during logout so cookie clearing always succeeds.
+  }
 }
 
 function hashResetToken(token) {
@@ -142,6 +164,7 @@ export async function resetPassword({ token, password }) {
     },
     {
       $set: { passwordHash },
+      $inc: { tokenVersion: 1 },
       $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 },
     },
     { returnDocument: "after" },
