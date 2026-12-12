@@ -6,3 +6,11 @@ import { z } from "zod";
 export const verifyPassSchema = z.object({
   code: z.string({ error: "Pass code is required" }).trim().min(1, "Pass code is required"),
 });
+
+export const searchPassSchema = z.object({
+  query: z
+    .string({ error: "Search query is required" })
+    .trim()
+    .min(1, "Search query is required")
+    .max(100, "Search query must be at most 100 characters"),
+});

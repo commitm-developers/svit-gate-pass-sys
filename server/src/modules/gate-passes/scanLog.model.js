@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-export const SCAN_ACTIONS = Object.freeze(["verify", "exit", "entry"]);
+export const SCAN_ACTIONS = Object.freeze(["verify", "exit", "entry", "search"]);
 export const SCAN_RESULTS = Object.freeze(["success", "rejected"]);
 
 // Append-only audit trail for every scan action (SCAN-BE-04): one row

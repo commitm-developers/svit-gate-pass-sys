@@ -1,7 +1,8 @@
 import mongoose from "mongoose";
 import { env } from "../../config/env.js";
 import { ERROR_CODES } from "../../constants/errorCodes.js";
-import { PASS_STATUSES } from "../../constants/passStatus.js";
+import { ACTIVE_PASS_STATUSES, PASS_STATUSES } from "../../constants/passStatus.js";
+import { ROLES } from "../../constants/roles.js";
 import { AppError } from "../../utils/AppError.js";
 import { logger } from "../../utils/logger.js";
 import { User } from "../auth/user.model.js";
@@ -63,6 +64,71 @@ function withScanContext(error, passId, passStatus) {
   return error;
 }
 
+function assertPassScannable(pass) {
+  if (pass.status === PASS_STATUSES.RETURNED) {
+    throw withScanContext(
+      new AppError(409, ERROR_CODES.PASS_ALREADY_USED, "This gate pass has already been used"),
+      String(pass._id),
+      pass.status,
+    );
+  }
+  if (pass.status === PASS_STATUSES.EXPIRED) {
+    throw withScanContext(
+      new AppError(409, ERROR_CODES.PASS_EXPIRED, "This gate pass has expired"),
+      String(pass._id),
+      pass.status,
+    );
+  }
+  if (pass.status === PASS_STATUSES.CANCELLED) {
+    throw withScanContext(
+      new AppError(409, ERROR_CODES.PASS_CANCELLED, "This gate pass has been cancelled"),
+      String(pass._id),
+      pass.status,
+    );
+  }
+}
+
+async function buildStudentCard(pass) {
+  const [studentUser, profile] = await Promise.all([
+    User.findById(pass.student),
+    StudentProfile.findOne({ user: pass.student }).lean(),
+  ]);
+  if (!studentUser) {
+    throw withScanContext(
+      new AppError(404, ERROR_CODES.NOT_FOUND, "Student for this gate pass was not found"),
+      String(pass._id),
+      pass.status,
+    );
+  }
+
+  const studentDoc = studentUser.toJSON();
+
+  return {
+    pass: pass.toJSON(),
+    student: {
+      id: studentDoc.id,
+      studentId: studentDoc.id,
+      name: studentDoc.name || "",
+      email: studentDoc.email || "",
+      username: studentDoc.username || "",
+      photoUrl: profile?.livePhoto?.url || "",
+      roomNo: profile?.roomNumber || "",
+      hostelName: profile?.hostelBlock || "",
+      enrollmentNo: profile?.enrollmentNumber || "",
+      branch: profile?.department || "",
+    },
+    // Flat mirrors of the pass fields for the current scanner card
+    // (SCAN-FE-02 will consume the nested pass/student objects).
+    // ASSUMPTION: the current GatePass model has a single `purpose`
+    // text, so destination and reason both map from it until the
+    // create-pass contract splits them.
+    status: pass.status,
+    reason: pass.purpose || "",
+    destination: pass.purpose || "",
+    allowedAction: ALLOWED_ACTION_BY_STATUS[pass.status],
+  };
+}
+
 export async function verifyPassForScan({
   code,
   guardId = null,
@@ -89,41 +155,9 @@ export async function verifyPassForScan({
       );
     }
 
-    if (pass.status === PASS_STATUSES.RETURNED) {
-      throw withScanContext(
-        new AppError(409, ERROR_CODES.PASS_ALREADY_USED, "This gate pass has already been used"),
-        String(pass._id),
-        pass.status,
-      );
-    }
-    if (pass.status === PASS_STATUSES.EXPIRED) {
-      throw withScanContext(
-        new AppError(409, ERROR_CODES.PASS_EXPIRED, "This gate pass has expired"),
-        String(pass._id),
-        pass.status,
-      );
-    }
-    if (pass.status === PASS_STATUSES.CANCELLED) {
-      throw withScanContext(
-        new AppError(409, ERROR_CODES.PASS_CANCELLED, "This gate pass has been cancelled"),
-        String(pass._id),
-        pass.status,
-      );
-    }
+    assertPassScannable(pass);
 
-    const [studentUser, profile] = await Promise.all([
-      User.findById(pass.student),
-      StudentProfile.findOne({ user: pass.student }).lean(),
-    ]);
-    if (!studentUser) {
-      throw withScanContext(
-        new AppError(404, ERROR_CODES.NOT_FOUND, "Student for this gate pass was not found"),
-        String(pass._id),
-        pass.status,
-      );
-    }
-
-    const studentDoc = studentUser.toJSON();
+    const card = await buildStudentCard(pass);
 
     passIdForLog = String(pass._id);
     passStatusForLog = pass.status;
@@ -138,30 +172,7 @@ export async function verifyPassForScan({
       });
     }
 
-    return {
-      pass: pass.toJSON(),
-      student: {
-        id: studentDoc.id,
-        studentId: studentDoc.id,
-        name: studentDoc.name || "",
-        email: studentDoc.email || "",
-        username: studentDoc.username || "",
-        photoUrl: profile?.livePhoto?.url || "",
-        roomNo: profile?.roomNumber || "",
-        hostelName: profile?.hostelBlock || "",
-        enrollmentNo: profile?.enrollmentNumber || "",
-        branch: profile?.department || "",
-      },
-      // Flat mirrors of the pass fields for the current scanner card
-      // (SCAN-FE-02 will consume the nested pass/student objects).
-      // ASSUMPTION: the current GatePass model has a single `purpose`
-      // text, so destination and reason both map from it until the
-      // create-pass contract splits them.
-      status: pass.status,
-      reason: pass.purpose || "",
-      destination: pass.purpose || "",
-      allowedAction: ALLOWED_ACTION_BY_STATUS[pass.status],
-    };
+    return card;
   } catch (error) {
     if (logAction && guardId) {
       await recordScanLog({
@@ -336,6 +347,66 @@ export async function confirmEntryForScan({ code, guardId, now = new Date(), ipA
       passId: error.passId || passIdForLog || null,
       actorId: guardId,
       action: "entry",
+      result: "rejected",
+      reason: error.code || ERROR_CODES.INTERNAL_ERROR,
+      passStatus: error.passStatus || passStatusForLog || "",
+      ipAddress,
+    });
+    throw error;
+  }
+}
+
+// Manual search (SCAN-BE-05): guards without a scannable QR look the
+// pass up by exact pass number or exact student username (the
+// student's active pass). Returns the same card as verify, with the
+// same terminal-pass codes. Attempts are logged as action "search".
+export async function searchPassForScan({ query, guardId, ipAddress = null }) {
+  let passIdForLog = null;
+  let passStatusForLog = "";
+
+  try {
+    const normalizedQuery = String(query || "").trim();
+    let pass = await GatePass.findOne({ passNumber: normalizedQuery.toUpperCase() });
+
+    if (!pass) {
+      const studentUser = await User.findOne({
+        username: normalizedQuery.toLowerCase(),
+      })
+        .select("_id role")
+        .lean();
+      if (studentUser?.role === ROLES.STUDENT) {
+        pass = await GatePass.findOne({
+          student: studentUser._id,
+          status: { $in: ACTIVE_PASS_STATUSES },
+        }).sort({ createdAt: -1 });
+      }
+    }
+
+    if (!pass) {
+      throw new AppError(404, ERROR_CODES.NOT_FOUND, "No gate pass found for this search");
+    }
+
+    passIdForLog = String(pass._id);
+    passStatusForLog = pass.status;
+    assertPassScannable(pass);
+
+    const card = await buildStudentCard(pass);
+
+    await recordScanLog({
+      passId: passIdForLog,
+      actorId: guardId,
+      action: "search",
+      result: "success",
+      passStatus: passStatusForLog,
+      ipAddress,
+    });
+
+    return card;
+  } catch (error) {
+    await recordScanLog({
+      passId: error.passId || passIdForLog || null,
+      actorId: guardId,
+      action: "search",
       result: "rejected",
       reason: error.code || ERROR_CODES.INTERNAL_ERROR,
       passStatus: error.passStatus || passStatusForLog || "",

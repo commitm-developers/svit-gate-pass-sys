@@ -1,4 +1,9 @@
-import { confirmEntryForScan, confirmExitForScan, verifyPassForScan } from "./scan.service.js";
+import {
+  confirmEntryForScan,
+  confirmExitForScan,
+  searchPassForScan,
+  verifyPassForScan,
+} from "./scan.service.js";
 
 export async function verifyPass(req, res) {
   const card = await verifyPassForScan({
@@ -36,5 +41,18 @@ export async function confirmEntry(req, res) {
   res.status(200).json({
     success: true,
     data: result,
+  });
+}
+
+export async function searchPass(req, res) {
+  const card = await searchPassForScan({
+    query: req.body.query,
+    guardId: req.user.id,
+    ipAddress: req.ip || null,
+  });
+
+  res.status(200).json({
+    success: true,
+    data: card,
   });
 }
