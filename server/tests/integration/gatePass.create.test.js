@@ -137,7 +137,12 @@ describe("POST /api/v1/gate-passes", () => {
   it("creates a GENERATED pass and QR token for a complete profile", async () => {
     const student = await createUserCookie();
     await completeProfile(student.user.id);
-    const { body, outTime, inTime } = futurePayload();
+    const outTime = new Date(Date.now() + 2 * HOUR_MS);
+    const inTime = new Date(Date.now() + 6 * HOUR_MS);
+    const { body } = futurePayload({
+      outTime: outTime.toISOString(),
+      inTime: inTime.toISOString(),
+    });
 
     const res = await postPass(student.cookie, body);
 

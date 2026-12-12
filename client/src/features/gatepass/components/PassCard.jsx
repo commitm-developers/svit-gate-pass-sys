@@ -64,6 +64,11 @@ export default function PassCard({ pass, qrToken, student, onCancel, cancelDisab
       <StatusProgress status={pass.status} />
       {qrToken && <QrView value={qrToken} />}
       {qrToken && (
+        <p className="muted qr-caption">
+          QR is valid from {formatDate(pass.validFrom)} until {formatDate(pass.validTo)}.
+        </p>
+      )}
+      {qrToken && (
         <Button variant="secondary" onClick={handleDownload} disabled={isDownloading}>
           {isDownloading ? "Preparing download..." : "Download pass"}
         </Button>

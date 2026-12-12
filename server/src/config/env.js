@@ -65,7 +65,7 @@ const schema = z.object({
       .number()
       .int()
       .min(0)
-      .default(15 * 60 * 1000),
+      .default(60 * 60 * 1000),
   ),
   EMAIL_PROVIDER: z.preprocess(emptyToUndefined, z.enum(["console", "resend"]).default("console")),
   RESEND_API_KEY: z.string().optional(),
