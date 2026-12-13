@@ -9,9 +9,14 @@ export default function AppLayout() {
     <div className="app-shell">
       <Navbar onMenuClick={() => setMenuOpen((open) => !open)} />
       <div className="app-body">
+        {menuOpen && (
+          <div className="sidebar-backdrop" aria-hidden="true" onClick={() => setMenuOpen(false)} />
+        )}
         <Sidebar open={menuOpen} onNavigate={() => setMenuOpen(false)} />
         <main className="main-content">
-          <Outlet />
+          <div className="main-content-inner">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>
