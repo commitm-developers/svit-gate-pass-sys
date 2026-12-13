@@ -84,7 +84,7 @@ export default function LoginForm() {
         <Link to={ROUTES.FORGOT_PASSWORD}>Forgot password?</Link>
       </p>
       <p className="form-note">
-        New to SVIT Gate Pass? <Link to="/register">Create an account</Link>
+        New to SGPS? <Link to="/register">Create an account</Link>
       </p>
     </form>
   );

@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import PageHeader from "../../components/layout/PageHeader.jsx";
 import Button from "../../components/ui/Button.jsx";
 import Loader from "../../components/ui/Loader.jsx";
+import Logo from "../../components/ui/Logo.jsx";
 import ManualSearch from "../../features/scanner/components/ManualSearch.jsx";
 import QrScanner from "../../features/scanner/components/QrScanner.jsx";
 import ScanErrors from "../../features/scanner/components/ScanErrors.jsx";
@@ -74,6 +75,9 @@ export default function ScannerPage() {
 
   return (
     <>
+      <div className="scanner-brand-banner">
+        <Logo variant="full" size="sm" surface="dark" />
+      </div>
       <PageHeader
         title="Verify a gate pass"
         description="Check a student's pass before allowing campus entry or exit."

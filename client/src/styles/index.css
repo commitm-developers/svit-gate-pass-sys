@@ -55,14 +55,76 @@ p {
 .public-shell {
   min-height: 100vh;
 }
+.public-shell {
+  display: flex;
+  flex-direction: column;
+}
+.public-brand-header {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 1rem 1.25rem;
+  background: #06030e;
+  border-bottom: 1px solid #2a165a;
+}
+.public-shell .auth-page {
+  flex: 1;
+  min-height: 0;
+}
 .navbar {
   height: 68px;
   padding: 0 1.5rem;
   display: flex;
   align-items: center;
-  gap: 1rem;
-  background: white;
-  border-bottom: 1px solid var(--line);
+  gap: 0.85rem;
+  background: #06030e;
+  color: #f1f0f8;
+  border-bottom: 1px solid #2a165a;
+}
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  color: #f1f0f8;
+  text-decoration: none;
+}
+.brand-link:hover {
+  color: #f1f0f8;
+}
+.brand-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.brand-title {
+  color: #f1f0f8;
+  font-weight: 700;
+  font-size: 1.08rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.brand-subtitle {
+  display: none;
+  color: #9486b4;
+  font-size: 0.85rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+@media (min-width: 768px) {
+  .brand-subtitle {
+    display: inline;
+  }
+}
+.navbar-icon-button,
+.navbar-signout-button {
+  color: #f1f0f8;
+}
+.navbar-icon-button:hover,
+.navbar-signout-button:hover {
+  color: #ffffff;
+  background: rgb(148 134 180 / 16%);
 }
 .brand {
   color: var(--brand-dark);
@@ -78,9 +140,42 @@ p {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 1rem;
-  color: #475569;
+  gap: 0.75rem;
+  min-width: 0;
+  color: #f1f0f8;
   font-size: 0.9rem;
+}
+.navbar-user-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 140px;
+}
+@media (min-width: 768px) {
+  .navbar-user-name {
+    max-width: 240px;
+  }
+}
+.scanner-brand-banner {
+  display: flex;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: 0.75rem;
+  background: #06030e;
+}
+.pass-card-brand {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--line);
+}
+.pass-card-brand-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #334155;
 }
 .app-body {
   display: flex;

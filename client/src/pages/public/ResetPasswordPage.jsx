@@ -8,11 +8,8 @@ export default function ResetPasswordPage() {
   return (
     <main className="auth-page">
       <section className="auth-card card">
-        <a className="brand brand-auth" href="/">
-          SVIT <span>Gate Pass</span>
-        </a>
         <h1>Reset your password</h1>
-        <p>Choose a new password for your SVIT Gate Pass account.</p>
+        <p>Choose a new password for your SGPS (SVIT Gate Pass System) account.</p>
         <ResetPasswordForm />
       </section>
     </main>

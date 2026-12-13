@@ -8,9 +8,6 @@ export default function ForgotPasswordPage() {
   return (
     <main className="auth-page">
       <section className="auth-card card">
-        <a className="brand brand-auth" href="/">
-          SVIT <span>Gate Pass</span>
-        </a>
         <h1>Forgot your password?</h1>
         <p>Enter your email address and we will send you a password reset link.</p>
         <ForgotPasswordForm />
