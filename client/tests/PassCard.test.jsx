@@ -143,6 +143,7 @@ describe("CreatePassPage created-pass flow", () => {
 
     expect(await screen.findByAltText(/gate pass qr code/i)).toBeInTheDocument();
     expect(screen.getByText(/GP-2601-0001/)).toBeInTheDocument();
+    expect(screen.getByText(/qr is valid from/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /view pass history/i })).toBeInTheDocument();
   });
 });

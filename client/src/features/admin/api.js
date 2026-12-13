@@ -35,6 +35,16 @@ export async function createSecurityStaff(staff) {
   return data.data;
 }
 
+export async function getSecurityById(id) {
+  const { data } = await api.get(`/admin/security/${id}`);
+  return data.data;
+}
+
+export async function resetSecurityPassword(id, payload) {
+  const { data } = await api.post(`/admin/security/${id}/reset-password`, payload);
+  return data.data;
+}
+
 export async function deactivateSecurityStaff(id) {
   const { data } = await api.patch(`/admin/security/${id}/deactivate`);
   return data.data;

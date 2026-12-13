@@ -1,9 +1,11 @@
 import {
   createSecurityAccount,
   deactivateSecurityAccount,
+  getSecurityDetailById,
   getStudentDetailById,
   listSecurityAccounts,
   listStudentAccounts,
+  resetSecurityPassword,
   verifyStudentProfile,
 } from "./admin.service.js";
 import { listSecurityQuerySchema, listStudentsQuerySchema } from "./admin.validator.js";
@@ -27,6 +29,22 @@ export async function listSecurity(req, res) {
 
 export async function deactivateSecurity(req, res) {
   const user = await deactivateSecurityAccount(req.params.id);
+  res.status(200).json({
+    success: true,
+    data: { user },
+  });
+}
+
+export async function getSecurityDetail(req, res) {
+  const security = await getSecurityDetailById(req.params.id);
+  res.status(200).json({
+    success: true,
+    data: { security },
+  });
+}
+
+export async function resetSecurityPasswordHandler(req, res) {
+  const user = await resetSecurityPassword(req.params.id, req.body);
   res.status(200).json({
     success: true,
     data: { user },

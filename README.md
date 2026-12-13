@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="client/src/assets/brand/logo-full.png" alt="SGPS - SVIT Gate Pass System" width="480" />
+</p>
+
 # SVIT Gate Pass System
 
 Digital gate pass with QR for hostel students. MERN stack. See `docs/` for the PRD and `CONTRIBUTING.md` for how we work.

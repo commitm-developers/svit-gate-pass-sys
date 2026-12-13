@@ -7,8 +7,10 @@ import * as adminApi from "../src/features/admin/api.js";
 
 vi.mock("../src/features/admin/api.js", () => ({
   getSecurityStaff: vi.fn(),
+  getSecurityById: vi.fn(),
   createSecurityStaff: vi.fn(),
   deactivateSecurityStaff: vi.fn(),
+  resetSecurityPassword: vi.fn(),
   getStudents: vi.fn(),
   getStudentById: vi.fn(),
   verifyStudentProfile: vi.fn(),
@@ -184,6 +186,54 @@ describe("Admin StudentsPage", () => {
       expect(adminApi.verifyStudentProfile).toHaveBeenCalledWith("stu-1", {
         status: "VERIFIED",
         remarks: "All documents verified",
+      });
+    });
+  });
+
+  it("opens a security staff profile modal and resets password", async () => {
+    adminApi.getSecurityStaff.mockResolvedValue({
+      accounts: [
+        {
+          id: "sec-1",
+          name: "Ramesh Kumar",
+          username: "guard_01",
+          email: "guard01@svit.edu.in",
+          isActive: true,
+        },
+      ],
+      pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    });
+    adminApi.getSecurityById.mockResolvedValue({
+      security: {
+        user: {
+          id: "sec-1",
+          name: "Ramesh Kumar",
+          username: "guard_01",
+          email: "guard01@svit.edu.in",
+          isActive: true,
+        },
+        profile: { phone: "9876543210", securityIdNumber: "SEC-001" },
+      },
+    });
+    adminApi.resetSecurityPassword.mockResolvedValue({
+      user: { id: "sec-1" },
+    });
+
+    renderWithQuery(<SecurityStaffPage />);
+
+    const viewButtons = await screen.findAllByRole("button", { name: /view profile/i });
+    fireEvent.click(viewButtons[0]);
+
+    expect(await screen.findByText(/SEC-001/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/new password/i), {
+      target: { value: "NewGuardPass1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /reset password/i }));
+
+    await waitFor(() => {
+      expect(adminApi.resetSecurityPassword).toHaveBeenCalledWith("sec-1", {
+        password: "NewGuardPass1",
       });
     });
   });

@@ -6,13 +6,16 @@ import { validate } from "../../middleware/validate.middleware.js";
 import {
   createSecurity,
   deactivateSecurity,
+  getSecurityDetail,
   getStudentDetail,
   listSecurity,
   listStudents,
+  resetSecurityPasswordHandler,
   verifyStudent,
 } from "./admin.controller.js";
 import {
   createSecuritySchema,
+  resetSecurityPasswordSchema,
   securityIdParamSchema,
   studentIdParamSchema,
   verifyStudentSchema,
@@ -24,6 +27,13 @@ router.use(...protectRoute(authenticate, ROLES.ADMIN));
 
 router.post("/security", validate(createSecuritySchema), createSecurity);
 router.get("/security", listSecurity);
+router.get("/security/:id", validate(securityIdParamSchema, "params"), getSecurityDetail);
+router.post(
+  "/security/:id/reset-password",
+  validate(securityIdParamSchema, "params"),
+  validate(resetSecurityPasswordSchema),
+  resetSecurityPasswordHandler,
+);
 router.patch(
   "/security/:id/deactivate",
   validate(securityIdParamSchema, "params"),

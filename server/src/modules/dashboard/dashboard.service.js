@@ -236,7 +236,7 @@ export function buildCurrentlyOutList({
       photoUrl: profile?.livePhoto?.url || "",
       hostelBlock: profile?.hostelBlock || "",
       roomNumber: profile?.roomNumber || "",
-      destination: pass.purpose || "",
+      destination: pass.destination || pass.purpose || "",
       purpose: pass.purpose || "",
       plannedOutAt: pass.validFrom || null,
       actualOutAt: pass.actualOutAt || pass.outAt || null,

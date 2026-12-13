@@ -29,6 +29,7 @@ export default function PassForm({ onSuccess }) {
   const createPass = useCreatePass();
 
   const [purpose, setPurpose] = useState("");
+  const [destination, setDestination] = useState("");
   const [outTime, setOutTime] = useState("");
   const [inTime, setInTime] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
@@ -71,6 +72,7 @@ export default function PassForm({ onSuccess }) {
     try {
       const data = await createPass.mutateAsync({
         purpose: purpose.trim() || undefined,
+        destination: destination.trim() || undefined,
         outTime: outDate.toISOString(),
         inTime: inDate.toISOString(),
       });
@@ -120,6 +122,11 @@ export default function PassForm({ onSuccess }) {
         onChange={(event) => setPurpose(event.target.value)}
       />
       <Input
+        label="Destination (optional)"
+        value={destination}
+        onChange={(event) => setDestination(event.target.value)}
+      />
+      <Input
         label="Out time"
         type="datetime-local"
         required
@@ -143,6 +150,10 @@ export default function PassForm({ onSuccess }) {
           {fieldErrors.inTime}
         </p>
       )}
+      <p className="muted">
+        Your QR code becomes active 1 hour before your selected out time and expires after your
+        selected in time.
+      </p>
       <Button disabled={createPass.isPending || isProfileLoading || isProfileIncomplete}>
         {createPass.isPending ? "Creating pass..." : "Create gate pass"}
       </Button>

@@ -124,10 +124,12 @@ async function buildStudentCard(pass) {
     // create-pass contract splits them.
     status: pass.status,
     reason: pass.purpose || "",
-    destination: pass.purpose || "",
+    destination: pass.destination || pass.purpose || "",
     allowedAction: ALLOWED_ACTION_BY_STATUS[pass.status],
   };
 }
+
+const PASS_NUMBER_PATTERN = /^GP-\d{4}-\d{4}$/i;
 
 export async function verifyPassForScan({
   code,
@@ -138,24 +140,60 @@ export async function verifyPassForScan({
   let passIdForLog = null;
   let passStatusForLog = "";
   try {
-    // Signature + validity window (throws QR_INVALID / QR_EXPIRED /
-    // QR_NOT_YET_VALID with 401s from the QR service).
-    const verified = verifyQrToken(code);
+    const trimmedCode = String(code || "").trim();
+    let pass;
+    let tokenNotBefore = null;
 
-    if (!mongoose.Types.ObjectId.isValid(verified.passId)) {
-      throw invalidQrError();
+    if (PASS_NUMBER_PATTERN.test(trimmedCode)) {
+      pass = await GatePass.findOne({ passNumber: trimmedCode.toUpperCase() });
+      if (!pass) {
+        throw new AppError(404, ERROR_CODES.NOT_FOUND, "Gate pass not found");
+      }
+      assertPassScannable(pass);
+      if (pass.validFrom && pass.validFrom.getTime() > Date.now()) {
+        throw withScanContext(
+          new AppError(401, ERROR_CODES.QR_NOT_YET_VALID, "QR code is not yet valid"),
+          pass._id,
+          pass.status,
+        );
+      }
+      if (pass.validTo && pass.validTo.getTime() < Date.now()) {
+        throw withScanContext(
+          new AppError(401, ERROR_CODES.QR_EXPIRED, "QR code has expired"),
+          pass._id,
+          pass.status,
+        );
+      }
+    } else {
+      // Signature + expiry (ignoring nbf for a moment so a cancelled or
+      // otherwise non-scannable future pass surfaces PASS_CANCELLED / etc.
+      // instead of QR_NOT_YET_VALID).
+      const verified = verifyQrToken(trimmedCode, { ignoreNotBefore: true });
+
+      if (!mongoose.Types.ObjectId.isValid(verified.passId)) {
+        throw invalidQrError();
+      }
+
+      pass = await GatePass.findById(verified.passId);
+      if (!pass) {
+        throw withScanContext(
+          new AppError(404, ERROR_CODES.NOT_FOUND, "Gate pass not found"),
+          verified.passId,
+          "",
+        );
+      }
+
+      assertPassScannable(pass);
+      tokenNotBefore = verified.notBefore;
     }
 
-    const pass = await GatePass.findById(verified.passId);
-    if (!pass) {
+    if (tokenNotBefore && tokenNotBefore.getTime() > Date.now()) {
       throw withScanContext(
-        new AppError(404, ERROR_CODES.NOT_FOUND, "Gate pass not found"),
-        verified.passId,
-        "",
+        new AppError(401, ERROR_CODES.QR_NOT_YET_VALID, "QR code is not yet valid"),
+        pass._id,
+        pass.status,
       );
     }
-
-    assertPassScannable(pass);
 
     const card = await buildStudentCard(pass);
 

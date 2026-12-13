@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import StatusBadge from "../../../components/ui/StatusBadge.jsx";
 import Button from "../../../components/ui/Button.jsx";
+import Logo from "../../../components/ui/Logo.jsx";
 import { formatDate } from "../../../utils/formatDate.js";
 import { downloadPassAsImage } from "../downloadPass.js";
 import QrView from "./QrView.jsx";
@@ -42,6 +43,10 @@ export default function PassCard({ pass, qrToken, student, onCancel, cancelDisab
       className={`card pass-card${isDisabled ? " pass-card--disabled" : ""}`}
       aria-disabled={isDisabled || undefined}
     >
+      <div className="pass-card-brand">
+        <Logo variant="mark" size="md" surface="light" decorative />
+        <span className="pass-card-brand-label">SGPS · SVIT Gate Pass System</span>
+      </div>
       <div className="pass-card-main">
         {photoUrl ? (
           <img src={photoUrl} alt={`${displayName || "Student"} photo`} className="pass-photo" />
@@ -63,6 +68,11 @@ export default function PassCard({ pass, qrToken, student, onCancel, cancelDisab
       <StatusBadge status={pass.status} />
       <StatusProgress status={pass.status} />
       {qrToken && <QrView value={qrToken} />}
+      {qrToken && (
+        <p className="muted qr-caption">
+          QR is valid from {formatDate(pass.validFrom)} until {formatDate(pass.validTo)}.
+        </p>
+      )}
       {qrToken && (
         <Button variant="secondary" onClick={handleDownload} disabled={isDownloading}>
           {isDownloading ? "Preparing download..." : "Download pass"}

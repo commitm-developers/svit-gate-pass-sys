@@ -1,7 +1,11 @@
-import { LogOut, UserRoundCheck, UsersRound } from "lucide-react";
+import { useState } from "react";
+import { Download, LogOut, UserRoundCheck, UsersRound } from "lucide-react";
+import { toast } from "sonner";
 import ErrorState from "../../components/common/ErrorState.jsx";
+import Button from "../../components/ui/Button.jsx";
 import Loader from "../../components/ui/Loader.jsx";
 import PageHeader from "../../components/layout/PageHeader.jsx";
+import { exportGatePassesCsv } from "../../features/dashboard/api.js";
 import PeriodTrendChart from "../../features/dashboard/components/PeriodTrendChart.jsx";
 import StatCard from "../../features/dashboard/components/StatCard.jsx";
 import { useAdminSummary } from "../../features/dashboard/hooks/useDashboardStats.js";
@@ -12,12 +16,43 @@ function getServerErrorMessage(error, fallback) {
 
 export default function AdminDashboardPage() {
   const { data, isPending, isError, error, refetch } = useAdminSummary();
+  const [isExporting, setIsExporting] = useState(false);
+
+  async function handleExportCsv() {
+    setIsExporting(true);
+    try {
+      const { blob, filename } = await exportGatePassesCsv();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast.error(getServerErrorMessage(err, "Could not export gate passes CSV."));
+    } finally {
+      setIsExporting(false);
+    }
+  }
 
   return (
     <>
       <PageHeader
         title="Admin dashboard"
         description="Overview of students, staff, and campus pass activity."
+        actions={
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={isExporting}
+            onClick={handleExportCsv}
+          >
+            <Download size={16} />
+            {isExporting ? "Exporting..." : "Export CSV"}
+          </Button>
+        }
       />
       {isPending && <Loader label="Loading dashboard..." />}
       {isError && (
