@@ -1,4 +1,5 @@
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
+import Logo from "../../components/ui/Logo.jsx";
 import LoginForm from "../../features/auth/components/LoginForm.jsx";
 import { useAuth } from "../../features/auth/hooks/useAuth.js";
 
@@ -8,6 +9,11 @@ export default function LoginPage() {
   return (
     <main className="auth-page">
       <section className="auth-card card">
+        <div className="auth-brand">
+          <Link to="/" aria-label="SGPS - SVIT Gate Pass System">
+            <Logo variant="full" size="md" surface="light" />
+          </Link>
+        </div>
         <h1>Welcome back</h1>
         <p>Sign in to manage your campus gate passes.</p>
         <LoginForm />

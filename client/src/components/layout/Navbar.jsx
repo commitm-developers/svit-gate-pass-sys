@@ -20,7 +20,7 @@ export default function Navbar({ onMenuClick }) {
         <Menu />
       </Button>
       <Link className="brand-link" to={homeRoute}>
-        <Logo variant="mark" size="md" surface="dark" decorative />
+        <Logo variant="mark" size="sm" surface="light" decorative />
         <span className="brand-text">
           <strong className="brand-title">SGPS</strong>
           <span className="brand-subtitle">SVIT Gate Pass System</span>
