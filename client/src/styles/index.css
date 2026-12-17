@@ -549,6 +549,7 @@ textarea:focus-visible {
 
 /* Cards */
 .card {
+  min-width: 0;
   background: rgba(255, 255, 255, 0.72);
   -webkit-backdrop-filter: blur(12px) saturate(140%);
   backdrop-filter: blur(12px) saturate(140%);
@@ -1508,14 +1509,41 @@ tbody tr:last-child td {
 
 .series-chart {
   margin-top: 1rem;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 0.25rem;
 }
 
-.series-bars {
-  display: flex;
-  align-items: flex-end;
+.series-track {
+  display: grid;
+  grid-template-columns: repeat(var(--series-len, 7), minmax(0, 1fr));
   gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.series-track-dense {
+  grid-template-columns: repeat(var(--series-len, 30), minmax(26px, 1fr));
+  gap: 4px;
+}
+
+.series-item {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.series-bar-slot {
+  width: 100%;
   height: 150px;
-  padding: 8px 4px 0;
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
   border-bottom: 1px solid var(--line);
   background-image: repeating-linear-gradient(
     to top,
@@ -1523,16 +1551,6 @@ tbody tr:last-child td {
     transparent 36px,
     rgba(20, 17, 43, 0.05) 37px
   );
-}
-
-.series-col {
-  flex: 1 0 0;
-  min-width: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
 }
 
 .series-count {
@@ -1551,18 +1569,13 @@ tbody tr:last-child td {
   transition: transform 160ms ease-out;
 }
 
-.series-labels {
-  display: flex;
-  gap: 2px;
-  margin-top: 0.4rem;
-}
-
 .series-label {
-  flex: 1 0 0;
-  min-width: 0;
-  overflow: hidden;
+  margin-top: 0.4rem;
+  width: 100%;
   text-align: center;
   font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 500;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -1817,6 +1830,11 @@ tbody tr:last-child td {
 .dashboard-charts-grid {
   display: grid;
   gap: 1.25rem;
+}
+
+.dashboard-highlight-grid > *,
+.dashboard-charts-grid > * {
+  min-width: 0;
 }
 
 @media (min-width: 900px) {
