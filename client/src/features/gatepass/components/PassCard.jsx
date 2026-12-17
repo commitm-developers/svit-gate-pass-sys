@@ -2,7 +2,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import StatusBadge from "../../../components/ui/StatusBadge.jsx";
 import Button from "../../../components/ui/Button.jsx";
-import Logo from "../../../components/ui/Logo.jsx";
 import { formatDate } from "../../../utils/formatDate.js";
 import { downloadPassAsImage } from "../downloadPass.js";
 import QrView from "./QrView.jsx";
@@ -43,10 +42,11 @@ export default function PassCard({ pass, qrToken, student, onCancel, cancelDisab
       className={`card-tint-lavender pass-card${isDisabled ? " pass-card--disabled" : ""}`}
       aria-disabled={isDisabled || undefined}
     >
-      <div className="pass-card-brand">
-        <Logo variant="mark" size="md" surface="light" decorative />
-        <span className="pass-card-brand-label">SGPS · SVIT Gate Pass System</span>
+      <div className="pass-card-header">
+        <span className="pass-card-brand-label">SVIT Gate Pass System</span>
+        <StatusBadge status={pass.status} />
       </div>
+
       <div className="pass-card-main">
         {photoUrl ? (
           <img
@@ -62,33 +62,56 @@ export default function PassCard({ pass, qrToken, student, onCancel, cancelDisab
             {initials || "?"}
           </div>
         )}
-        <div>
+        <div className="pass-card-identity">
           <h3>{pass.purpose || pass.reason || "Gate pass"}</h3>
-          {displayName && <p>{displayName}</p>}
-          <p>Pass number: {pass.passNumber || "—"}</p>
-          <p>Out: {formatDate(pass.validFrom)}</p>
-          <p>Expected return: {formatDate(pass.expectedReturnAt)}</p>
-          <p>Valid until: {formatDate(pass.validTo)}</p>
-          <p>Requested {formatDate(pass.createdAt)}</p>
+          {displayName && <p className="pass-student-name">{displayName}</p>}
         </div>
       </div>
-      <StatusBadge status={pass.status} />
+
+      <dl className="pass-details-grid">
+        <div className="pass-detail-item">
+          <dt>Pass number</dt>
+          <dd>{pass.passNumber || "—"}</dd>
+        </div>
+        <div className="pass-detail-item">
+          <dt>Out time</dt>
+          <dd>{formatDate(pass.validFrom)}</dd>
+        </div>
+        <div className="pass-detail-item">
+          <dt>Expected return</dt>
+          <dd>{formatDate(pass.expectedReturnAt)}</dd>
+        </div>
+        <div className="pass-detail-item">
+          <dt>Valid until</dt>
+          <dd>{formatDate(pass.validTo)}</dd>
+        </div>
+        <div className="pass-detail-item">
+          <dt>Requested</dt>
+          <dd>{formatDate(pass.createdAt)}</dd>
+        </div>
+      </dl>
+
       <StatusProgress status={pass.status} />
+
       {qrToken && <QrView value={qrToken} />}
       {qrToken && (
         <p className="muted qr-caption">
           QR is valid from {formatDate(pass.validFrom)} until {formatDate(pass.validTo)}.
         </p>
       )}
-      {qrToken && (
-        <Button variant="secondary" onClick={handleDownload} disabled={isDownloading}>
-          {isDownloading ? "Preparing download..." : "Download pass"}
-        </Button>
-      )}
-      {onCancel && String(pass.status || "").toUpperCase() === "GENERATED" && (
-        <Button variant="secondary" onClick={() => onCancel(pass)} disabled={cancelDisabled}>
-          Cancel pass
-        </Button>
+      {(qrToken || (onCancel && String(pass.status || "").toUpperCase() === "GENERATED")) && (
+        <div className="pass-card-actions">
+          {qrToken && (
+            <Button variant="secondary" onClick={handleDownload} disabled={isDownloading}>
+              {isDownloading ? "Preparing download..." : "Download pass"}
+            </Button>
+          )}
+          {onCancel && String(pass.status || "").toUpperCase() === "GENERATED" && (
+            <Button variant="secondary" onClick={() => onCancel(pass)} disabled={cancelDisabled}>
+              Cancel pass
+            </Button>
+          )}
+        </div>
       )}
     </article>
   );
