@@ -4,7 +4,7 @@ import Logo from "../../components/ui/Logo.jsx";
 export default function NotFoundPage() {
   return (
     <main className="auth-page">
-      <section className="auth-card card empty-state">
+      <section className="auth-card glass empty-state page-enter">
         <div className="mb-4 flex justify-center">
           <Logo variant="full" size="md" surface="light" />
         </div>

@@ -1978,3 +1978,113 @@ tbody tr:last-child td {
   font-size: 0.875rem;
   font-weight: 600;
 }
+
+/* Phase 3: Security & Admin UI enhancements */
+.scanner-panel-card {
+  padding: 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.scanner-instruction {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.qr-frame-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  border-radius: 24px;
+  overflow: hidden;
+  background: #06030e;
+  padding: 8px;
+}
+
+.qr-frame-wrap .qr-reader-box {
+  max-width: 100%;
+  border-radius: 18px;
+}
+
+.qr-corner {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border-color: #a78bfa;
+  border-style: solid;
+  pointer-events: none;
+}
+
+.qr-corner-tl {
+  top: 14px;
+  left: 14px;
+  border-width: 3px 0 0 3px;
+  border-top-left-radius: 8px;
+}
+
+.qr-corner-tr {
+  top: 14px;
+  right: 14px;
+  border-width: 3px 3px 0 0;
+  border-top-right-radius: 8px;
+}
+
+.qr-corner-bl {
+  bottom: 14px;
+  left: 14px;
+  border-width: 0 0 3px 3px;
+  border-bottom-left-radius: 8px;
+}
+
+.qr-corner-br {
+  bottom: 14px;
+  right: 14px;
+  border-width: 0 3px 3px 0;
+  border-bottom-right-radius: 8px;
+}
+
+.student-verify-card {
+  padding: 1.5rem;
+  margin-top: 1.25rem;
+  display: grid;
+  gap: 1.25rem;
+}
+
+.verify-details h2 {
+  margin-bottom: 0.35rem;
+}
+
+.verify-details p {
+  margin: 0.2rem 0;
+  font-size: 0.9375rem;
+  color: var(--ink);
+}
+
+.scan-error-banner {
+  width: 100%;
+  display: grid;
+  gap: 0.65rem;
+  padding: 1.25rem;
+  border-radius: 20px;
+}
+
+.scan-error-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.scan-error-head h2 {
+  margin: 0;
+  color: inherit;
+}
+
+.staff-form-card,
+.staff-list-card {
+  padding: 1.5rem;
+}
+
+.staff-list-card .data-list li:last-child {
+  border-bottom: none;
+}
