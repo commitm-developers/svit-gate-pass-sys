@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import Button from "../src/components/ui/Button.jsx";
 import Input from "../src/components/ui/Input.jsx";
@@ -46,6 +46,23 @@ describe("UI Kit", () => {
     const cells = screen.getAllByRole("cell");
     expect(cells[0]).toHaveAttribute("data-label", "Student");
     expect(cells[1]).toHaveAttribute("data-label", "Status");
+  });
+
+  it("toggles password visibility for type='password' inputs", () => {
+    render(<Input label="Password" type="password" />);
+    const input = screen.getByLabelText("Password");
+    expect(input).toHaveAttribute("type", "password");
+
+    const toggle = screen.getByRole("button", { name: /show characters/i });
+    fireEvent.click(toggle);
+    expect(input).toHaveAttribute("type", "text");
+    expect(screen.getByRole("button", { name: /hide characters/i })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /hide characters/i }));
+    expect(input).toHaveAttribute("type", "password");
   });
 
   it("renders Skeleton single and multiple items", () => {

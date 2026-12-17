@@ -2172,3 +2172,35 @@ tbody tr:last-child td {
 .staff-list-card .data-list li:last-child {
   border-bottom: none;
 }
+
+.input-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-with-toggle {
+  padding-right: 2.85rem;
+}
+
+.input-password-toggle {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 160ms ease-out;
+}
+
+.input-password-toggle:hover {
+  color: var(--ink);
+}
