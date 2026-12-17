@@ -177,7 +177,7 @@ export default function PassHistory() {
           </div>
 
           {pagination && pagination.totalPages > 1 && (
-            <div className="row-between">
+            <div className="pagination-row">
               <Button
                 variant="secondary"
                 disabled={page <= 1}
@@ -185,7 +185,7 @@ export default function PassHistory() {
               >
                 Previous page
               </Button>
-              <span>
+              <span className="pagination-label">
                 Page {pagination.page} of {pagination.totalPages}
               </span>
               <Button
