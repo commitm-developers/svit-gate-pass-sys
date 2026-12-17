@@ -2,6 +2,15 @@ import { useEffect } from "react";
 import { X } from "lucide-react";
 import Button from "./Button.jsx";
 
+/**
+ * Accessible dialog modal on a solid white surface with Escape and backdrop dismissal.
+ *
+ * @param {object} props
+ * @param {boolean} props.open - Controls modal visibility.
+ * @param {string} props.title - Dialog heading text.
+ * @param {() => void} [props.onClose] - Callback invoked when closing the modal.
+ * @param {import("react").ReactNode} props.children - Modal body content.
+ */
 export default function Modal({ open, title, onClose, children }) {
   useEffect(() => {
     if (!open) return undefined;
@@ -21,7 +30,12 @@ export default function Modal({ open, title, onClose, children }) {
         if (event.target === event.currentTarget) onClose?.();
       }}
     >
-      <section className="modal card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <section
+        className="modal solid"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
+      >
         <div className="row-between">
           <h2 id="modal-title">{title}</h2>
           <Button variant="ghost" aria-label="Close" onClick={onClose}>
