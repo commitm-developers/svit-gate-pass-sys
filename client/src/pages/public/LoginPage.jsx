@@ -8,7 +8,7 @@ export default function LoginPage() {
   if (user) return <Navigate to="/" replace />;
   return (
     <main className="auth-page">
-      <section className="auth-card card">
+      <section className="auth-card glass page-enter">
         <div className="auth-brand">
           <Link to="/" aria-label="SGPS - SVIT Gate Pass System">
             <Logo variant="full" size="md" surface="light" />

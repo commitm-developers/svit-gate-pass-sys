@@ -40,7 +40,7 @@ export default function PassCard({ pass, qrToken, student, onCancel, cancelDisab
 
   return (
     <article
-      className={`card pass-card${isDisabled ? " pass-card--disabled" : ""}`}
+      className={`card-tint-lavender pass-card${isDisabled ? " pass-card--disabled" : ""}`}
       aria-disabled={isDisabled || undefined}
     >
       <div className="pass-card-brand">
@@ -49,7 +49,14 @@ export default function PassCard({ pass, qrToken, student, onCancel, cancelDisab
       </div>
       <div className="pass-card-main">
         {photoUrl ? (
-          <img src={photoUrl} alt={`${displayName || "Student"} photo`} className="pass-photo" />
+          <img
+            src={photoUrl}
+            alt={`${displayName || "Student"} photo`}
+            className="pass-photo"
+            width={64}
+            height={64}
+            decoding="async"
+          />
         ) : (
           <div className="pass-photo-placeholder" aria-hidden="true">
             {initials || "?"}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AlertCircle } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ROUTES } from "../../../constants/routes.js";
@@ -42,8 +43,9 @@ export default function ResetPasswordForm() {
   if (!token) {
     return (
       <div className="form-stack">
-        <div className="error-state" role="alert">
-          Password reset link is invalid or missing a token.
+        <div className="error-state error-banner" role="alert">
+          <AlertCircle size={18} aria-hidden="true" />
+          <span>Password reset link is invalid or missing a token.</span>
         </div>
         <p className="form-note">
           <Link to={ROUTES.FORGOT_PASSWORD}>Request a new reset link</Link>
@@ -84,8 +86,9 @@ export default function ResetPasswordForm() {
   return (
     <form className="form-stack" onSubmit={handleSubmit} noValidate>
       {serverError ? (
-        <div className="error-state" role="alert">
-          {serverError}
+        <div className="error-state error-banner" role="alert">
+          <AlertCircle size={18} aria-hidden="true" />
+          <span>{serverError}</span>
         </div>
       ) : null}
       <Input

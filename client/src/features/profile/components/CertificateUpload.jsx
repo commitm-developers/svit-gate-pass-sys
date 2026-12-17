@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { UploadCloud } from "lucide-react";
 import Input from "../../../components/ui/Input.jsx";
 import { validateCertificateFile } from "../utils/profileValidation.js";
 
@@ -69,14 +70,20 @@ export default function CertificateUpload({
 
   return (
     <div className="certificate-upload">
-      <Input
-        label="Hostel certificate (PDF, JPG, or PNG, max 5 MB)"
-        type="file"
-        accept=".pdf,image/jpeg,image/png"
-        disabled={isUploading}
-        error={displayError}
-        onChange={handleFileChange}
-      />
+      <div className="certificate-dropzone">
+        <div className="certificate-dropzone-head" aria-hidden="true">
+          <UploadCloud size={22} />
+          <span>Upload hostel fee receipt or allotment letter</span>
+        </div>
+        <Input
+          label="Hostel certificate (PDF, JPG, or PNG, max 5 MB)"
+          type="file"
+          accept=".pdf,image/jpeg,image/png"
+          disabled={isUploading}
+          error={displayError}
+          onChange={handleFileChange}
+        />
+      </div>
 
       {isUploading && (
         <div className="upload-progress">
