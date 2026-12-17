@@ -27,7 +27,18 @@ export function AppProviders({ children }) {
       <AuthProvider>
         <AuthExpiryHandler />
         {children}
-        <Toaster position="top-right" richColors />
+        <Toaster
+          position="top-right"
+          richColors
+          toastOptions={{
+            style: {
+              borderRadius: "16px",
+              fontFamily: '"Poppins", sans-serif',
+              border: "1px solid rgba(255, 255, 255, 0.75)",
+              boxShadow: "0 8px 32px rgba(31, 38, 135, 0.12)",
+            },
+          }}
+        />
       </AuthProvider>
     </QueryClientProvider>
   );

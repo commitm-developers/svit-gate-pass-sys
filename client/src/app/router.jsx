@@ -4,7 +4,7 @@ import ProtectedRoute from "../routes/ProtectedRoute.jsx";
 import RoleRoute from "../routes/RoleRoute.jsx";
 import AppLayout from "../components/layout/AppLayout.jsx";
 import PublicLayout from "../components/layout/PublicLayout.jsx";
-import Loader from "../components/ui/Loader.jsx";
+import Skeleton from "../components/ui/Skeleton.jsx";
 import { ROLES } from "../constants/roles.js";
 import { ROUTES } from "../constants/routes.js";
 import { useAuth } from "../features/auth/hooks/useAuth.js";
@@ -26,8 +26,18 @@ const AdminProfilePage = lazy(() => import("../pages/admin/AdminProfilePage.jsx"
 const StudentsPage = lazy(() => import("../pages/admin/StudentsPage.jsx"));
 const SecurityStaffPage = lazy(() => import("../pages/admin/SecurityStaffPage.jsx"));
 
+function PageFallback() {
+  return (
+    <div className="stack" role="status" aria-label="Loading page">
+      <Skeleton width="40%" height="28px" />
+      <Skeleton variant="card" height="140px" />
+      <Skeleton variant="card" height="200px" />
+    </div>
+  );
+}
+
 function withSuspense(element) {
-  return <Suspense fallback={<Loader label="Loading page..." />}>{element}</Suspense>;
+  return <Suspense fallback={<PageFallback />}>{element}</Suspense>;
 }
 
 function HomeRedirect() {
