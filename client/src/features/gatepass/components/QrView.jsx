@@ -36,11 +36,20 @@ export default function QrView({ value }) {
 
   return (
     <div className="qr-view">
-      {qrDataUrl ? (
-        <img src={qrDataUrl} alt="Gate pass QR code" className="qr-view-image" />
-      ) : (
-        <span role="status">Preparing QR code...</span>
-      )}
+      <div className="qr-solid-tile">
+        {qrDataUrl ? (
+          <img
+            src={qrDataUrl}
+            alt="Gate pass QR code"
+            className="qr-view-image"
+            width={220}
+            height={220}
+            decoding="async"
+          />
+        ) : (
+          <span role="status">Preparing QR code...</span>
+        )}
+      </div>
     </div>
   );
 }

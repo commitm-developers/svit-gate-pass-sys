@@ -49,9 +49,23 @@ export default function CameraCapture({
     <div className="camera-capture">
       <p className="field-label">Live photo (camera only)</p>
       {capturedUrl ? (
-        <img src={capturedUrl} alt="Captured student photo" className="camera-preview" />
+        <img
+          src={capturedUrl}
+          alt="Captured student photo"
+          className="camera-preview"
+          width={320}
+          height={240}
+          decoding="async"
+        />
       ) : !stream && existingPhotoUrl ? (
-        <img src={existingPhotoUrl} alt="Saved student photo" className="camera-preview" />
+        <img
+          src={existingPhotoUrl}
+          alt="Saved student photo"
+          className="camera-preview"
+          width={320}
+          height={240}
+          decoding="async"
+        />
       ) : (
         <video ref={videoRef} playsInline muted autoPlay aria-label="Camera preview" />
       )}

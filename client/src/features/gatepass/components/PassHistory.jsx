@@ -4,7 +4,7 @@ import ConfirmDialog from "../../../components/common/ConfirmDialog.jsx";
 import EmptyState from "../../../components/common/EmptyState.jsx";
 import Button from "../../../components/ui/Button.jsx";
 import Input from "../../../components/ui/Input.jsx";
-import Loader from "../../../components/ui/Loader.jsx";
+import Skeleton from "../../../components/ui/Skeleton.jsx";
 import { PASS_STATUS } from "../../../constants/passStatus.js";
 import { useProfile } from "../../profile/hooks/useProfile.js";
 import { useCancelPass, usePasses } from "../hooks/usePasses.js";
@@ -89,12 +89,12 @@ export default function PassHistory() {
 
   return (
     <div className="stack">
-      <div className="form-stack card">
+      <div className="form-stack glass filter-panel">
         <div className="field">
           <label htmlFor="pass-status-filter">Status</label>
           <select
             id="pass-status-filter"
-            className="input"
+            className="sr-only"
             value={statusFilter}
             onChange={handleStatusChange}
           >
@@ -104,18 +104,45 @@ export default function PassHistory() {
               </option>
             ))}
           </select>
+          <div className="pill-filter-group" role="group" aria-label="Filter by status">
+            {STATUS_OPTIONS.map((option) => {
+              const active = statusFilter === option.value;
+              return (
+                <button
+                  key={option.value || "all"}
+                  type="button"
+                  aria-pressed={active}
+                  className={`pill-filter${active ? " pill-filter-active" : ""}`}
+                  onClick={() => {
+                    setStatusFilter(option.value);
+                    setPage(1);
+                  }}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <Input label="From date" type="date" value={fromDate} onChange={handleFromChange} />
-        <Input label="To date" type="date" value={toDate} onChange={handleToChange} />
+        <div className="profile-fields">
+          <Input label="From date" type="date" value={fromDate} onChange={handleFromChange} />
+          <Input label="To date" type="date" value={toDate} onChange={handleToChange} />
+        </div>
         {hasActiveFilters && (
-          <Button type="button" variant="secondary" onClick={clearFilters}>
-            Clear filters
-          </Button>
+          <div>
+            <Button type="button" variant="secondary" onClick={clearFilters}>
+              Clear filters
+            </Button>
+          </div>
         )}
       </div>
 
       {isLoading ? (
-        <Loader label="Loading passes..." />
+        <div className="stack" role="status">
+          <span className="sr-only">Loading passes...</span>
+          <Skeleton variant="card" height="160px" />
+          <Skeleton variant="card" height="160px" />
+        </div>
       ) : isError ? (
         <EmptyState
           title="Passes could not be loaded"
