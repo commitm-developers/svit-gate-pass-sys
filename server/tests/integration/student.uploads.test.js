@@ -10,7 +10,11 @@ import { ROLES } from "../../src/constants/roles.js";
 import { AUTH_COOKIE_NAME } from "../../src/modules/auth/auth.service.js";
 import { User } from "../../src/modules/auth/user.model.js";
 import { StudentProfile } from "../../src/modules/students/studentProfile.model.js";
-import { getSignedFileUrl, uploadPrivateFile } from "../../src/services/upload.service.js";
+import {
+  getSignedFileUrl,
+  uploadPrivateFile,
+  deletePrivateFile,
+} from "../../src/services/upload.service.js";
 
 vi.mock("../../src/services/upload.service.js", () => ({
   uploadPrivateFile: vi.fn(async (file) => ({
@@ -24,6 +28,7 @@ vi.mock("../../src/services/upload.service.js", () => ({
     (key, { resourceType, format }) =>
       `https://signed.example/${key}?type=${resourceType}&format=${format}`,
   ),
+  deletePrivateFile: vi.fn(async () => ({ result: "ok" })),
 }));
 
 describe("Student profile photo/certificate uploads", () => {
@@ -258,5 +263,30 @@ describe("Student profile photo/certificate uploads", () => {
     expect(profileRes.status).toBe(200);
     expect(profileRes.body.data.profile.isComplete).toBe(true);
     expect(profileRes.body.data.profile.missingFields).toEqual([]);
+  });
+
+  it("deletes the previous certificate from storage and updates the URL when re-uploading", async () => {
+    const { cookie } = await createUserCookie();
+
+    await request(app)
+      .post("/api/v1/profile/certificate")
+      .set("Cookie", cookie)
+      .attach("certificate", Buffer.from("%PDF-1.4 old"), {
+        filename: "old-cert.pdf",
+        contentType: "application/pdf",
+      });
+
+    const res = await request(app)
+      .post("/api/v1/profile/certificate")
+      .set("Cookie", cookie)
+      .attach("certificate", Buffer.from("new-img"), {
+        filename: "new-cert.png",
+        contentType: "image/png",
+      });
+
+    expect(res.status).toBe(200);
+    expect(deletePrivateFile).toHaveBeenCalledWith("keys/old-cert.pdf", { resourceType: "raw" });
+    expect(res.body.data.profile.hostelCertificate.publicId).toBe("keys/new-cert.png");
+    expect(res.body.data.profile.hostelCertificate.url).toContain("keys/new-cert.png");
   });
 });

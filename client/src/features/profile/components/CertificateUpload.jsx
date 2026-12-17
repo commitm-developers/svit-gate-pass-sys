@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { UploadCloud } from "lucide-react";
-import Input from "../../../components/ui/Input.jsx";
+import { useEffect, useId, useRef, useState } from "react";
+import { AlertCircle, UploadCloud } from "lucide-react";
+import Button from "../../../components/ui/Button.jsx";
 import { validateCertificateFile } from "../utils/profileValidation.js";
 
 export default function CertificateUpload({
@@ -10,6 +10,8 @@ export default function CertificateUpload({
   uploadProgress = null,
   error = "",
 }) {
+  const inputId = useId();
+  const fileInputRef = useRef(null);
   const [localError, setLocalError] = useState("");
   const [previewUrl, setPreviewUrl] = useState("");
   const [previewName, setPreviewName] = useState("");
@@ -70,20 +72,61 @@ export default function CertificateUpload({
 
   return (
     <div className="certificate-upload">
-      <div className="certificate-dropzone">
-        <div className="certificate-dropzone-head" aria-hidden="true">
-          <UploadCloud size={22} />
-          <span>Upload hostel fee receipt or allotment letter</span>
+      <label htmlFor={inputId} className="field-label">
+        Hostel certificate (PDF, JPG, or PNG, max 5 MB)
+      </label>
+      <input
+        ref={fileInputRef}
+        id={inputId}
+        type="file"
+        accept=".pdf,image/jpeg,image/png"
+        disabled={isUploading}
+        aria-invalid={displayError ? true : undefined}
+        className="sr-only"
+        onChange={handleFileChange}
+      />
+
+      {savedUrl ? (
+        <div className="certificate-actions-row">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={isUploading}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <UploadCloud size={17} aria-hidden="true" />
+            <span>Update certificate</span>
+          </Button>
         </div>
-        <Input
-          label="Hostel certificate (PDF, JPG, or PNG, max 5 MB)"
-          type="file"
-          accept=".pdf,image/jpeg,image/png"
-          disabled={isUploading}
-          error={displayError}
-          onChange={handleFileChange}
-        />
-      </div>
+      ) : (
+        <div
+          className="certificate-dropzone"
+          role="button"
+          tabIndex={0}
+          onClick={() => {
+            if (!isUploading) fileInputRef.current?.click();
+          }}
+          onKeyDown={(event) => {
+            if ((event.key === "Enter" || event.key === " ") && !isUploading) {
+              event.preventDefault();
+              fileInputRef.current?.click();
+            }
+          }}
+        >
+          <div className="certificate-dropzone-head" aria-hidden="true">
+            <UploadCloud size={22} />
+            <span>Upload hostel fee receipt or allotment letter</span>
+          </div>
+          <span className="field-hint">PDF, JPG, or PNG up to 5 MB</span>
+        </div>
+      )}
+
+      {displayError && (
+        <span className="field-error" role="alert">
+          <AlertCircle size={15} aria-hidden="true" />
+          <span>{displayError}</span>
+        </span>
+      )}
 
       {isUploading && (
         <div className="upload-progress">

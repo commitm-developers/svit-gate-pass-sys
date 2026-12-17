@@ -2,7 +2,11 @@ import { env } from "../../config/env.js";
 import { ERROR_CODES } from "../../constants/errorCodes.js";
 import { AppError } from "../../utils/AppError.js";
 import { StudentProfile } from "./studentProfile.model.js";
-import { getSignedFileUrl, uploadPrivateFile } from "../../services/upload.service.js";
+import {
+  getSignedFileUrl,
+  uploadPrivateFile,
+  deletePrivateFile,
+} from "../../services/upload.service.js";
 
 const REQUIRED_TEXT_FIELDS = [
   "fullName",
@@ -224,6 +228,10 @@ export async function updateHostelCertificate(user, file) {
   });
 
   const profile = await getOrCreateProfile(user);
+  const previousKey = profile.hostelCertificate?.publicId || "";
+  const previousResourceType =
+    profile.hostelCertificate?.mimeType === "application/pdf" ? "raw" : "image";
+
   profile.hostelCertificate = {
     url: uploaded.url,
     publicId: uploaded.key,
@@ -233,6 +241,10 @@ export async function updateHostelCertificate(user, file) {
   };
   resetVerificationIfEnabled(profile);
   await profile.save();
+
+  if (previousKey && previousKey !== uploaded.key) {
+    await deletePrivateFile(previousKey, { resourceType: previousResourceType }).catch(() => {});
+  }
 
   return formatProfileResponse(profile, user);
 }
