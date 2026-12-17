@@ -134,13 +134,22 @@ export default function QrScanner({ onScan }) {
   }
 
   return (
-    <div className="form-stack card">
+    <div className="form-stack glass scanner-panel-card">
       <div className="qr-scanner-panel">
-        <div
-          id={readerId}
-          className={`qr-reader-box${isScanning ? " qr-reader-active" : ""}`}
-          aria-label="QR camera viewfinder"
-        />
+        <p className="scanner-instruction">
+          Hold the student&apos;s QR code inside the frame to verify instantly.
+        </p>
+        <div className="qr-frame-wrap">
+          <div
+            id={readerId}
+            className={`qr-reader-box${isScanning ? " qr-reader-active" : ""}`}
+            aria-label="QR camera viewfinder"
+          />
+          <span className="qr-corner qr-corner-tl" aria-hidden="true" />
+          <span className="qr-corner qr-corner-tr" aria-hidden="true" />
+          <span className="qr-corner qr-corner-bl" aria-hidden="true" />
+          <span className="qr-corner qr-corner-br" aria-hidden="true" />
+        </div>
         {cameraError && (
           <p className="field-error" role="alert">
             {cameraError}
@@ -160,7 +169,9 @@ export default function QrScanner({ onScan }) {
       </div>
 
       <form className="form-stack" onSubmit={handleManualSubmit}>
-        <p>Or enter the pass code manually to verify a student gate pass.</p>
+        <p className="field-helper">
+          Or enter the pass code manually to verify a student gate pass.
+        </p>
         <Input
           label="Pass code"
           placeholder="e.g. GP-2612-0001 or QR token"

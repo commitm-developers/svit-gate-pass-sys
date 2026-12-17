@@ -1,3 +1,4 @@
+import { AlertTriangle } from "lucide-react";
 import Button from "../../../components/ui/Button.jsx";
 
 const ERROR_PRESENTATIONS = Object.freeze({
@@ -59,10 +60,17 @@ export default function ScanErrors({ error, onReturnToScanning }) {
   const { title, message } = getScanErrorPresentation(error);
 
   return (
-    <section className="error-state" role="alert">
-      <h2>{title}</h2>
+    <section className="error-state scan-error-banner" role="alert">
+      <div className="scan-error-head">
+        <AlertTriangle size={20} aria-hidden="true" />
+        <h2>{title}</h2>
+      </div>
       <p>{message}</p>
-      {onReturnToScanning && <Button onClick={onReturnToScanning}>Back to scanning</Button>}
+      {onReturnToScanning && (
+        <Button variant="secondary" onClick={onReturnToScanning}>
+          Back to scanning
+        </Button>
+      )}
     </section>
   );
 }
