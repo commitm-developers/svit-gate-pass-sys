@@ -452,23 +452,27 @@ textarea:focus-visible {
   color: var(--brand);
 }
 
-/* Mobile Glass Bottom Tab Bar */
+/* Mobile Floating Oval Glass Bottom Tab Bar */
 .mobile-bottom-nav {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
   z-index: 30;
+  width: min(calc(100% - 24px), 420px);
   display: flex;
-  align-items: stretch;
+  align-items: center;
   justify-content: space-around;
   gap: 4px;
-  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  padding: 6px;
+  border-radius: 9999px;
   background: rgba(255, 255, 255, 0.78);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   backdrop-filter: blur(16px) saturate(140%);
-  border-top: 1px solid rgba(255, 255, 255, 0.75);
-  box-shadow: 0 -4px 24px rgba(31, 38, 135, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 10px 32px rgba(31, 38, 135, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 @media (min-width: 1024px) {
@@ -480,14 +484,14 @@ textarea:focus-visible {
 .mobile-nav-link {
   flex: 1 1 0;
   min-width: 0;
-  min-height: 44px;
+  min-height: 46px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: 6px 4px;
-  border-radius: 14px;
+  padding: 6px 8px;
+  border-radius: 9999px;
   color: var(--muted);
   font-size: 0.8125rem;
   line-height: 1.05rem;
@@ -495,7 +499,8 @@ textarea:focus-visible {
   text-align: center;
   transition:
     background-color 160ms ease-out,
-    color 160ms ease-out;
+    color 160ms ease-out,
+    box-shadow 160ms ease-out;
 }
 
 .mobile-nav-link span {
@@ -509,7 +514,7 @@ textarea:focus-visible {
   background: #ffffff;
   color: var(--ink);
   font-weight: 600;
-  box-shadow: 0 2px 10px rgba(31, 38, 135, 0.08);
+  box-shadow: 0 4px 14px rgba(108, 50, 225, 0.14);
 }
 
 .mobile-nav-link-active .nav-link-icon {
@@ -519,7 +524,7 @@ textarea:focus-visible {
 .main-content {
   flex: 1;
   min-width: 0;
-  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  padding-bottom: calc(100px + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 1024px) {
