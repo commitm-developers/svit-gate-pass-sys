@@ -4,7 +4,7 @@ import ErrorState from "../../components/common/ErrorState.jsx";
 import PageHeader from "../../components/layout/PageHeader.jsx";
 import Button from "../../components/ui/Button.jsx";
 import Input from "../../components/ui/Input.jsx";
-import Loader from "../../components/ui/Loader.jsx";
+import Skeleton from "../../components/ui/Skeleton.jsx";
 import { getStudents } from "../../features/admin/api.js";
 import StudentList from "../../features/admin/components/StudentList.jsx";
 import StudentProfileModal from "../../features/admin/components/StudentProfileModal.jsx";
@@ -37,7 +37,10 @@ export default function StudentsPage() {
         description="Search students by name, username, or room and review their profiles."
       />
 
-      <form className="inline-form content-section" onSubmit={handleSearchSubmit}>
+      <form
+        className="inline-form glass filter-panel content-section"
+        onSubmit={handleSearchSubmit}
+      >
         <Input
           label="Search students"
           name="search"
@@ -66,7 +69,10 @@ export default function StudentsPage() {
       </form>
 
       {isLoading ? (
-        <Loader label="Loading students..." />
+        <div className="stack content-section" role="status">
+          <span className="sr-only">Loading students...</span>
+          <Skeleton variant="card" height="180px" />
+        </div>
       ) : isError ? (
         <ErrorState message="Student list could not be loaded." onRetry={refetch} />
       ) : (
