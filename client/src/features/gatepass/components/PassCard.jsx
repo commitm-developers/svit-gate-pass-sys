@@ -9,7 +9,7 @@ import StatusProgress from "./StatusProgress.jsx";
 
 const DISABLED_STATUSES = new Set(["EXPIRED", "CANCELLED"]);
 
-function getInitials(name) {
+export function getInitials(name) {
   return (name || "")
     .split(/\s+/)
     .filter(Boolean)
@@ -18,7 +18,7 @@ function getInitials(name) {
     .join("");
 }
 
-export default function PassCard({ pass, qrToken, student, onCancel, cancelDisabled }) {
+export default function PassCard({ pass, qrToken, student, onView, onCancel, cancelDisabled }) {
   const displayName = student?.fullName || student?.name || "";
   const photoUrl = student?.photoUrl || student?.livePhoto?.url || "";
   const isDisabled = DISABLED_STATUSES.has(String(pass.status || "").toUpperCase());
@@ -99,11 +99,16 @@ export default function PassCard({ pass, qrToken, student, onCancel, cancelDisab
           QR is valid from {formatDate(pass.validFrom)} until {formatDate(pass.validTo)}.
         </p>
       )}
-      {(qrToken || (onCancel && String(pass.status || "").toUpperCase() === "GENERATED")) && (
+      {(qrToken || onView || (onCancel && String(pass.status || "").toUpperCase() === "GENERATED")) && (
         <div className="pass-card-actions">
           {qrToken && (
             <Button variant="secondary" onClick={handleDownload} disabled={isDownloading}>
               {isDownloading ? "Preparing download..." : "Download pass"}
+            </Button>
+          )}
+          {onView && (
+            <Button variant="secondary" onClick={() => onView(pass)}>
+              View pass
             </Button>
           )}
           {onCancel && String(pass.status || "").toUpperCase() === "GENERATED" && (
