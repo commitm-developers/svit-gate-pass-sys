@@ -1,11 +1,8 @@
-import { Link, Navigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import Logo from "../../components/ui/Logo.jsx";
 import ForgotPasswordForm from "../../features/auth/components/ForgotPasswordForm.jsx";
-import { useAuth } from "../../features/auth/hooks/useAuth.js";
 
 export default function ForgotPasswordPage() {
-  const { user } = useAuth();
-  if (user) return <Navigate to="/" replace />;
   return (
     <main className="auth-page">
       <section className="auth-card glass page-enter">
