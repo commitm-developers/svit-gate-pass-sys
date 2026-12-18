@@ -75,7 +75,12 @@ export async function downloadPassAsImage({ pass, student, qrToken }) {
   context.fillText(pass.passNumber || "Gate pass", headerX, 100);
 
   const displayName = student?.fullName || student?.name || "";
-  const roomLabel = [student?.hostelName, student?.roomNo].filter(Boolean).join(" · ");
+  const roomLabel = [
+    student?.hostelBlock || student?.hostelName,
+    student?.roomNumber || student?.roomNo,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   let photo = null;
   if (student?.photoUrl) {

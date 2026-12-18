@@ -9,6 +9,7 @@ import { PASS_STATUS } from "../../../constants/passStatus.js";
 import { useProfile } from "../../profile/hooks/useProfile.js";
 import { useCancelPass, usePasses } from "../hooks/usePasses.js";
 import PassCard from "./PassCard.jsx";
+import ViewPassModal from "./ViewPassModal.jsx";
 
 const STATUS_OPTIONS = [
   { value: "", label: "All statuses" },
@@ -33,6 +34,7 @@ export default function PassHistory() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [page, setPage] = useState(1);
+  const [passToView, setPassToView] = useState(null);
   const [passToCancel, setPassToCancel] = useState(null);
 
   const filters = {
@@ -170,6 +172,7 @@ export default function PassHistory() {
                 key={pass._id || pass.id}
                 pass={pass}
                 student={student}
+                onView={setPassToView}
                 onCancel={setPassToCancel}
                 cancelDisabled={cancelPass.isPending}
               />
@@ -199,6 +202,13 @@ export default function PassHistory() {
           )}
         </>
       )}
+
+      <ViewPassModal
+        passId={passToView?.id || passToView?._id || null}
+        fallbackPass={passToView}
+        fallbackStudent={student}
+        onClose={() => setPassToView(null)}
+      />
 
       <ConfirmDialog
         open={Boolean(passToCancel)}

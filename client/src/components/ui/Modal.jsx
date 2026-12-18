@@ -11,15 +11,22 @@ import Button from "./Button.jsx";
  * @param {() => void} [props.onClose] - Callback invoked when closing the modal.
  * @param {import("react").ReactNode} props.children - Modal body content.
  */
-export default function Modal({ open, title, onClose, children }) {
+export default function Modal({
+  open,
+  title,
+  onClose,
+  className = "",
+  preventBackdropClose = false,
+  children,
+}) {
   useEffect(() => {
     if (!open) return undefined;
     function onKeyDown(event) {
-      if (event.key === "Escape") onClose?.();
+      if (event.key === "Escape" && !preventBackdropClose) onClose?.();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  }, [open, onClose, preventBackdropClose]);
 
   if (!open) return null;
   return (
@@ -27,11 +34,11 @@ export default function Modal({ open, title, onClose, children }) {
       className="modal-backdrop"
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose?.();
+        if (event.target === event.currentTarget && !preventBackdropClose) onClose?.();
       }}
     >
       <section
-        className="modal solid"
+        className={`modal solid${className ? ` ${className}` : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"

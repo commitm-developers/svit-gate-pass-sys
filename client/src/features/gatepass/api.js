@@ -6,6 +6,11 @@ export async function getPasses(params) {
   return data.data;
 }
 
+export async function getPassById(passId) {
+  const { data } = await api.get(`/gate-passes/${passId}`);
+  return data.data;
+}
+
 export async function createPass(request) {
   const { data } = await api.post("/gate-passes", request);
   return data.data;

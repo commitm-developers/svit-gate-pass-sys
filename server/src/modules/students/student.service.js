@@ -72,7 +72,7 @@ function extensionFromUrl(url) {
 // Stored URLs are signed at upload time and expire quickly, so reads
 // regenerate a fresh short-lived signed URL from the stored key.
 // Falls back to the stored URL when storage is not configured.
-function withFreshSignedUrl(subdoc, resourceType) {
+export function withFreshSignedUrl(subdoc, resourceType) {
   if (!subdoc?.publicId) return subdoc;
   try {
     return {
