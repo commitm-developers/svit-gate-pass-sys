@@ -1,3 +1,4 @@
+import { useState } from "react";
 import Button from "../../../components/ui/Button.jsx";
 import StatusBadge from "../../../components/ui/StatusBadge.jsx";
 import StatusProgress from "../../gatepass/components/StatusProgress.jsx";
@@ -17,6 +18,8 @@ export default function StudentVerifyCard({ result, onExit, onEntry, isConfirmin
   const pass = result.pass || {};
   const displayName = student.name || result.name || "Student";
   const photoUrl = student.photoUrl || student.livePhoto?.url || "";
+  const [failedPhotoUrl, setFailedPhotoUrl] = useState("");
+  const showPhoto = Boolean(photoUrl) && failedPhotoUrl !== photoUrl;
   const status = result.status || pass.status || "";
   const roomLabel = [student.hostelName, student.roomNo].filter(Boolean).join(" · ");
   const identifierValue = student.enrollmentNo || student.studentId;
@@ -25,9 +28,9 @@ export default function StudentVerifyCard({ result, onExit, onEntry, isConfirmin
 
   return (
     <article className="solid student-verify-card">
-      <div className="row-between">
+      <div className="row-between verify-card-header">
         <div className="pass-card-main">
-          {photoUrl ? (
+          {showPhoto ? (
             <img
               src={photoUrl}
               alt={`${displayName} photo`}
@@ -35,6 +38,7 @@ export default function StudentVerifyCard({ result, onExit, onEntry, isConfirmin
               width={160}
               height={160}
               decoding="async"
+              onError={() => setFailedPhotoUrl(photoUrl)}
             />
           ) : (
             <div className="pass-photo-placeholder verify-photo" aria-hidden="true">

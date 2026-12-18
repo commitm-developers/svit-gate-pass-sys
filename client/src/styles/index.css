@@ -1025,11 +1025,20 @@ textarea:focus-visible {
 }
 
 .verify-photo {
-  width: 160px;
-  height: 160px;
-  border-radius: 1rem;
-  font-size: 2rem;
+  width: 88px;
+  height: 88px;
+  border-radius: 0.875rem;
+  font-size: 1.5rem;
   flex-shrink: 0;
+}
+
+@media (min-width: 640px) {
+  .verify-photo {
+    width: 160px;
+    height: 160px;
+    border-radius: 1rem;
+    font-size: 2rem;
+  }
 }
 
 .verify-action {
@@ -2300,20 +2309,77 @@ tbody tr:last-child td {
 }
 
 .student-verify-card {
-  padding: 1.5rem;
+  padding: 1.125rem;
   margin-top: 1.25rem;
   display: grid;
-  gap: 1.25rem;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.verify-card-header {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.verify-card-header > .status-badge {
+  order: -1;
+  align-self: flex-start;
+  flex-shrink: 0;
+}
+
+.student-verify-card .pass-card-main {
+  align-items: flex-start;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.verify-details {
+  min-width: 0;
+  flex: 1;
 }
 
 .verify-details h2 {
-  margin-bottom: 0.35rem;
+  margin: 0 0 0.35rem;
+  overflow-wrap: anywhere;
 }
 
 .verify-details p {
   margin: 0.2rem 0;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
   color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 640px) {
+  .student-verify-card {
+    padding: 1.5rem;
+    gap: 1.25rem;
+  }
+
+  .verify-card-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+
+  .verify-card-header > .status-badge {
+    order: 0;
+    align-self: flex-start;
+  }
+
+  .student-verify-card .pass-card-main {
+    gap: 1rem;
+    flex: 1;
+  }
+
+  .verify-details p {
+    font-size: 0.9375rem;
+  }
 }
 
 .scan-error-banner {

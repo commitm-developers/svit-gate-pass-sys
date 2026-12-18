@@ -252,7 +252,9 @@ describe("PassHistory", () => {
       "src",
       "data:image/png;base64,QRDATA",
     );
-    expect(screen.getByText(/historical qr code\. this pass has been returned/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/historical qr code\. this pass has been returned/i),
+    ).toBeInTheDocument();
     expect(screen.getByText(/22CS001/)).toBeInTheDocument();
     expect(screen.getByText("Computer Engineering")).toBeInTheDocument();
     expect(screen.getByText("Year 3")).toBeInTheDocument();

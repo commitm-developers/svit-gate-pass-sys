@@ -69,16 +69,15 @@ export default function ViewPassModal({
 
   const showAdditionalInfo = Boolean(
     verification?.exitedBy?.name ||
-      verification?.enteredBy?.name ||
-      pass?.isLate ||
-      status === PASS_STATUS.RETURNED ||
-      pass?.cancelledAt ||
-      pass?.expiredAt ||
-      verification?.profileVerificationStatus,
+    verification?.enteredBy?.name ||
+    pass?.isLate ||
+    status === PASS_STATUS.RETURNED ||
+    pass?.cancelledAt ||
+    pass?.expiredAt ||
+    verification?.profileVerificationStatus,
   );
 
-  const errorMessage =
-    error?.response?.data?.error?.message || "Could not load gate pass details.";
+  const errorMessage = error?.response?.data?.error?.message || "Could not load gate pass details.";
 
   async function handleDownload() {
     if (!pass || !qrToken) return;
@@ -242,10 +241,7 @@ export default function ViewPassModal({
                   <p className="muted qr-caption">{getQrCaption(pass, status)}</p>
                 </>
               ) : (
-                <QrView
-                  value=""
-                  emptyMessage="Original QR code is not available for this pass."
-                />
+                <QrView value="" emptyMessage="Original QR code is not available for this pass." />
               )}
             </div>
 

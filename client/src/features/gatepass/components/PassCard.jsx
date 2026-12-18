@@ -99,7 +99,9 @@ export default function PassCard({ pass, qrToken, student, onView, onCancel, can
           QR is valid from {formatDate(pass.validFrom)} until {formatDate(pass.validTo)}.
         </p>
       )}
-      {(qrToken || onView || (onCancel && String(pass.status || "").toUpperCase() === "GENERATED")) && (
+      {(qrToken ||
+        onView ||
+        (onCancel && String(pass.status || "").toUpperCase() === "GENERATED")) && (
         <div className="pass-card-actions">
           {qrToken && (
             <Button variant="secondary" onClick={handleDownload} disabled={isDownloading}>

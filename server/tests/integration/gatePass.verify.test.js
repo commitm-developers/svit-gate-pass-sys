@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
@@ -17,6 +17,7 @@ import { PassCounter } from "../../src/modules/gate-passes/passCounter.model.js"
 import { signQrToken } from "../../src/modules/gate-passes/qr.service.js";
 import { transitionPassStatus } from "../../src/modules/gate-passes/passStateMachine.service.js";
 import { StudentProfile } from "../../src/modules/students/studentProfile.model.js";
+import * as uploadService from "../../src/services/upload.service.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -339,5 +340,47 @@ describe("POST /api/v1/gate-passes/verify", () => {
     expect(entryRes.status).toBe(200);
     expect(entryRes.body.data.status).toBe(PASS_STATUSES.RETURNED);
     expect(entryRes.body.data.allowedAction).toBeNull();
+  });
+
+  it("refreshes expired signed photo URLs using livePhoto.publicId when verifying a pass", async () => {
+    const student = await createUserCookie();
+    await StudentProfile.create({
+      user: student.user.id,
+      fullName: "Prashant Girge",
+      phone: "9876543210",
+      parentPhone: "9123456780",
+      permanentAddress: "123 MG Road",
+      enrollmentNumber: "22CS002",
+      department: "Computer Science",
+      year: 3,
+      hostelBlock: "Boys Hostel A",
+      roomNumber: "215",
+      parentName: "Girge Parent",
+      livePhoto: {
+        url: "https://example.com/expired-photo.png",
+        publicId: "svit-gate-pass/students/u1/live-photo/abc",
+        format: "png",
+      },
+      hostelCertificate: { url: "https://example.com/certificate.pdf" },
+    });
+    const pass = await createPassFor(student.user.id);
+    const token = signFor(pass);
+    const security = await createUserCookie({ role: ROLES.SECURITY });
+
+    const signSpy = vi
+      .spyOn(uploadService, "getSignedFileUrl")
+      .mockReturnValue("https://signed.example/fresh-photo.png");
+
+    try {
+      const res = await postVerify(security.cookie, token);
+      expect(res.status).toBe(200);
+      expect(signSpy).toHaveBeenCalledWith("svit-gate-pass/students/u1/live-photo/abc", {
+        resourceType: "image",
+        format: "png",
+      });
+      expect(res.body.data.student.photoUrl).toBe("https://signed.example/fresh-photo.png");
+    } finally {
+      signSpy.mockRestore();
+    }
   });
 });

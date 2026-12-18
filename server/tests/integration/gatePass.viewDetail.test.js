@@ -107,9 +107,7 @@ describe("Gate pass detail & historical QR API (GET /api/v1/gate-passes/:id)", (
     expect(pass.qrToken).toBeUndefined();
     expect(typeof qrToken).toBe("string");
 
-    const listRes = await request(app)
-      .get("/api/v1/gate-passes")
-      .set("Cookie", student.cookie);
+    const listRes = await request(app).get("/api/v1/gate-passes").set("Cookie", student.cookie);
     expect(listRes.status).toBe(200);
     expect(listRes.body.data.passes[0].qrToken).toBeUndefined();
 

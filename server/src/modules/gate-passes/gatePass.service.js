@@ -220,7 +220,9 @@ export async function getPassForUser({ requesterId, role, passId }) {
     User.findById(pass.student).select("name username email").lean(),
     StudentProfile.findOne({ user: pass.student }).lean(),
     guardIds.length
-      ? User.find({ _id: { $in: guardIds } }).select("name role").lean()
+      ? User.find({ _id: { $in: guardIds } })
+          .select("name role")
+          .lean()
       : Promise.resolve([]),
   ]);
 
@@ -235,8 +237,7 @@ export async function getPassForUser({ requesterId, role, passId }) {
     student: studentUser
       ? {
           id: String(studentUser._id),
-          studentId:
-            profile?.enrollmentNumber || studentUser.username || String(studentUser._id),
+          studentId: profile?.enrollmentNumber || studentUser.username || String(studentUser._id),
           fullName: profile?.fullName || studentUser.name || "",
           name: studentUser.name || "",
           username: studentUser.username || "",
