@@ -1,5 +1,5 @@
 import QRCode from "qrcode";
-import logoMarkUrl from "../../assets/brand/logo-mark.png";
+import { sgpsIcon as logoMarkUrl } from "../../assets/index.js";
 import { formatDate } from "../../utils/formatDate.js";
 
 const IMAGE_WIDTH = 800;

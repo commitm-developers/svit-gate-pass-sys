@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="client/src/assets/brand/logo-full.png" alt="SGPS - SVIT Gate Pass System" width="480" />
+  <img src="client/src/assets/brand/SGPS-logo.svg" alt="SGPS - SVIT Gate Pass System" width="480" />
 </p>
 
 # SVIT Gate Pass System (SGPS)
