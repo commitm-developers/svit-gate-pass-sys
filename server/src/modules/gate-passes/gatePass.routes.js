@@ -3,6 +3,7 @@ import { ROLES } from "../../constants/roles.js";
 import { authenticate } from "../../middleware/auth.middleware.js";
 import { protectRoute } from "../../middleware/rbac.middleware.js";
 import { validate } from "../../middleware/validate.middleware.js";
+import { scanRateLimiter } from "../auth/auth.rateLimit.js";
 import { cancelPass, createPass, getPass, listPasses } from "./gatePass.controller.js";
 import { createPassSchema, passIdParamSchema } from "./gatePass.validator.js";
 import { confirmEntry, confirmExit, searchPass, verifyPass } from "./scan.controller.js";
@@ -16,24 +17,28 @@ const router = Router();
 router.post(
   "/verify",
   ...protectRoute(authenticate, ROLES.SECURITY, ROLES.ADMIN),
+  scanRateLimiter,
   validate(verifyPassSchema),
   verifyPass,
 );
 router.post(
   "/verify/exit",
   ...protectRoute(authenticate, ROLES.SECURITY, ROLES.ADMIN),
+  scanRateLimiter,
   validate(verifyPassSchema),
   confirmExit,
 );
 router.post(
   "/verify/entry",
   ...protectRoute(authenticate, ROLES.SECURITY, ROLES.ADMIN),
+  scanRateLimiter,
   validate(verifyPassSchema),
   confirmEntry,
 );
 router.post(
   "/verify/search",
   ...protectRoute(authenticate, ROLES.SECURITY, ROLES.ADMIN),
+  scanRateLimiter,
   validate(searchPassSchema),
   searchPass,
 );

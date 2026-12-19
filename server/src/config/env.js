@@ -2,20 +2,32 @@ import "dotenv/config";
 import { z } from "zod";
 
 const MONGO_URI_PATTERN = /^mongodb(\+srv)?:\/\//;
+const HTTP_ORIGIN_PATTERN = /^https?:\/\/[^/\s?#]+$/i;
+
+function isValidClientUrlList(value) {
+  const origins = String(value || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  return origins.length > 0 && origins.every((origin) => HTTP_ORIGIN_PATTERN.test(origin));
+}
 
 // Optional numeric settings may be copied from .env.example as "KEY=".
 // Treat empty as unset so the schema default applies instead of
 // coercing "" to 0.
 const emptyToUndefined = (value) => (value === "" ? undefined : value);
 
-const schema = z.object({
+const baseSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(5000),
   MONGODB_URI: z.string().regex(MONGO_URI_PATTERN, "must start with mongodb:// or mongodb+srv://"),
   JWT_SECRET: z.string().min(32, "must be at least 32 characters"),
   JWT_EXPIRES_IN: z.string().default("1d"),
   QR_SECRET: z.string().min(32, "must be at least 32 characters"),
-  CLIENT_URL: z.string().default("http://localhost:5173"),
+  CLIENT_URL: z
+    .string()
+    .default("http://localhost:5173")
+    .refine(isValidClientUrlList, "must contain valid comma-separated http(s) origins"),
   LOG_LEVEL: z.preprocess(
     emptyToUndefined,
     z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
@@ -39,6 +51,14 @@ const schema = z.object({
     .positive()
     .default(60 * 60 * 1000),
   AUTH_REGISTER_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
+  SCAN_RATE_LIMIT_WINDOW_MS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().positive().default(60_000),
+  ),
+  SCAN_RATE_LIMIT_MAX: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().positive().default(60),
+  ),
   PASS_EXPIRY_INTERVAL_MS: z.preprocess(
     emptyToUndefined,
     z.coerce.number().int().positive().default(60_000),
@@ -87,8 +107,42 @@ const schema = z.object({
   ),
 });
 
+function isAllowedProductionOrigin(origin) {
+  return (
+    origin.startsWith("https://") ||
+    origin.startsWith("http://localhost:") ||
+    origin === "http://localhost" ||
+    origin.startsWith("http://127.0.0.1:") ||
+    origin === "http://127.0.0.1"
+  );
+}
+
+const schema = baseSchema.superRefine((data, ctx) => {
+  if (data.JWT_SECRET && data.QR_SECRET && data.JWT_SECRET === data.QR_SECRET) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["QR_SECRET"],
+      message: "must be different from JWT_SECRET",
+    });
+  }
+
+  if (data.NODE_ENV === "production") {
+    const origins = data.CLIENT_URL.split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean);
+    const hasInvalidOrigin = origins.some((origin) => !isAllowedProductionOrigin(origin));
+    if (origins.length === 0 || hasInvalidOrigin) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["CLIENT_URL"],
+        message: "must use https:// origins in production (except localhost)",
+      });
+    }
+  }
+});
+
 // Every variable the app reads. A test checks that .env.example lists all of them.
-export const ENV_KEYS = Object.keys(schema.shape);
+export const ENV_KEYS = Object.keys(baseSchema.shape);
 
 function formatIssue(issue) {
   const name = issue.path.join(".");
@@ -145,6 +199,10 @@ export const env = Object.freeze({
     loginMax: data.AUTH_LOGIN_RATE_LIMIT_MAX,
     registerWindowMs: data.AUTH_REGISTER_RATE_LIMIT_WINDOW_MS,
     registerMax: data.AUTH_REGISTER_RATE_LIMIT_MAX,
+  }),
+  scanRateLimit: Object.freeze({
+    windowMs: data.SCAN_RATE_LIMIT_WINDOW_MS,
+    max: data.SCAN_RATE_LIMIT_MAX,
   }),
   passExpiryIntervalMs: data.PASS_EXPIRY_INTERVAL_MS,
   passOverdueGraceMs: data.PASS_OVERDUE_GRACE_MS,
