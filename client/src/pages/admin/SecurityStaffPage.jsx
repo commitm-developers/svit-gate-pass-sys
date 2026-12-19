@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import ErrorState from "../../components/common/ErrorState.jsx";
 import PageHeader from "../../components/layout/PageHeader.jsx";
-import Loader from "../../components/ui/Loader.jsx";
+import Skeleton from "../../components/ui/Skeleton.jsx";
 import {
   createSecurityStaff,
   deactivateSecurityStaff,
@@ -124,7 +124,7 @@ export default function SecurityStaffPage() {
         title="Security staff"
         description="Manage staff accounts with campus pass verification access."
       />
-      <section className="content-section card">
+      <section className="content-section glass staff-form-card">
         <h2>Add staff member</h2>
         <SecurityForm
           onSubmit={handleCreate}
@@ -135,7 +135,10 @@ export default function SecurityStaffPage() {
       <section className="content-section">
         <h2>Staff accounts</h2>
         {query.isLoading ? (
-          <Loader label="Loading staff..." />
+          <div className="stack" role="status">
+            <span className="sr-only">Loading staff...</span>
+            <Skeleton variant="card" height="140px" />
+          </div>
         ) : query.isError ? (
           <ErrorState message="Staff list could not be loaded." onRetry={query.refetch} />
         ) : (

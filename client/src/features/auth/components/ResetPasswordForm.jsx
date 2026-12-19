@@ -1,13 +1,16 @@
-import { useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import { AlertCircle } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ROUTES } from "../../../constants/routes.js";
+import { AuthContext } from "../AuthContext.jsx";
 import * as authApi from "../api.js";
 import Button from "../../../components/ui/Button.jsx";
 import Input from "../../../components/ui/Input.jsx";
 
 const PASSWORD_LETTER_PATTERN = /[A-Za-z]/;
 const PASSWORD_NUMBER_PATTERN = /[0-9]/;
+const MAX_BCRYPT_PASSWORD_BYTES = 72;
 
 function validateResetFields(password, confirmPassword) {
   const errors = {};
@@ -15,6 +18,8 @@ function validateResetFields(password, confirmPassword) {
     errors.password = "Password is required";
   } else if (password.length < 8) {
     errors.password = "Password must be at least 8 characters";
+  } else if (new TextEncoder().encode(password).length > MAX_BCRYPT_PASSWORD_BYTES) {
+    errors.password = `Password must be at most ${MAX_BCRYPT_PASSWORD_BYTES} bytes`;
   } else if (!PASSWORD_LETTER_PATTERN.test(password) || !PASSWORD_NUMBER_PATTERN.test(password)) {
     errors.password = "Password must contain at least one letter and one number";
   }
@@ -29,9 +34,23 @@ function validateResetFields(password, confirmPassword) {
 }
 
 export default function ResetPasswordForm() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const token = searchParams.get("token")?.trim() || "";
+  const auth = useContext(AuthContext);
+  const [token] = useState(() => searchParams.get("token")?.trim() || "");
+
+  // Strip the raw reset token from the URL bar/history after reading it into state.
+  useEffect(() => {
+    if (!searchParams.has("token")) return;
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("token");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [searchParams, setSearchParams]);
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -42,8 +61,9 @@ export default function ResetPasswordForm() {
   if (!token) {
     return (
       <div className="form-stack">
-        <div className="error-state" role="alert">
-          Password reset link is invalid or missing a token.
+        <div className="error-state error-banner" role="alert">
+          <AlertCircle size={18} aria-hidden="true" />
+          <span>Password reset link is invalid or missing a token.</span>
         </div>
         <p className="form-note">
           <Link to={ROUTES.FORGOT_PASSWORD}>Request a new reset link</Link>
@@ -66,6 +86,9 @@ export default function ResetPasswordForm() {
     setIsSubmitting(true);
     try {
       const data = await authApi.resetPassword({ token, password });
+      if (auth?.user) {
+        await auth.logout();
+      }
       toast.success(data?.message || "Password has been reset successfully.");
       navigate(ROUTES.LOGIN, { replace: true });
     } catch (error) {
@@ -84,8 +107,9 @@ export default function ResetPasswordForm() {
   return (
     <form className="form-stack" onSubmit={handleSubmit} noValidate>
       {serverError ? (
-        <div className="error-state" role="alert">
-          {serverError}
+        <div className="error-state error-banner" role="alert">
+          <AlertCircle size={18} aria-hidden="true" />
+          <span>{serverError}</span>
         </div>
       ) : null}
       <Input

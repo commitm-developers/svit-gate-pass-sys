@@ -1,10 +1,13 @@
+import mongoose from "mongoose";
 import { env } from "../../config/env.js";
 import { ERROR_CODES } from "../../constants/errorCodes.js";
 import { ACTIVE_PASS_STATUSES, PASS_STATUSES } from "../../constants/passStatus.js";
 import { ROLES } from "../../constants/roles.js";
 import { AppError } from "../../utils/AppError.js";
 import { formatPassNumber, passNumberMonthKey } from "../../utils/passNumber.js";
-import { getOwnProfile } from "../students/student.service.js";
+import { User } from "../auth/user.model.js";
+import { getOwnProfile, withFreshSignedUrl } from "../students/student.service.js";
+import { StudentProfile } from "../students/studentProfile.model.js";
 import { GatePass } from "./gatePass.model.js";
 import { PassCounter } from "./passCounter.model.js";
 import { transitionPassStatus } from "./passStateMachine.service.js";
@@ -44,18 +47,21 @@ export async function generatePassNumber(date = new Date()) {
 // Convenience used by the create-pass API (GP-BE-02): build and save a
 // GENERATED pass with a freshly allocated pass number.
 export async function createGatePass({
+  _id = undefined,
   student,
   purpose = "",
   destination = "",
   validFrom = null,
   validTo = null,
   expectedReturnAt = null,
+  qrToken = "",
 }) {
   // The pass number's month is the issue month (today), even when the
   // pass is created in advance for a future validFrom date.
   const passNumber = await generatePassNumber();
 
   return GatePass.create({
+    ...(_id ? { _id } : {}),
     passNumber,
     student,
     purpose,
@@ -63,6 +69,7 @@ export async function createGatePass({
     validFrom,
     validTo,
     expectedReturnAt,
+    ...(qrToken ? { qrToken } : {}),
   });
 }
 
@@ -117,21 +124,24 @@ export async function createPassForStudent({
     );
   }
 
+  const passId = new mongoose.Types.ObjectId();
   const validFrom = new Date(outTime.getTime() - env.passEarlyCheckinMs);
   const validTo = new Date(inTime.getTime() + env.passOverdueGraceMs);
+  const { token: qrToken } = signQrToken({
+    passId: String(passId),
+    validFrom,
+    validTo,
+  });
+
   const pass = await createGatePass({
+    _id: passId,
     student: studentId,
     purpose,
     destination,
     validFrom,
     validTo,
     expectedReturnAt: inTime,
-  });
-
-  const { token: qrToken } = signQrToken({
-    passId: pass.id,
-    validFrom: pass.validFrom,
-    validTo: pass.validTo,
+    qrToken,
   });
 
   return { pass: pass.toJSON(), qrToken };
@@ -184,8 +194,12 @@ export async function listPassesForUser({
   };
 }
 
-async function loadPassForUser({ requesterId, role, passId }) {
-  const pass = await GatePass.findById(passId);
+async function loadPassForUser({ requesterId, role, passId, includeQrToken = false }) {
+  const query = GatePass.findById(passId);
+  if (includeQrToken) {
+    query.select("+qrToken");
+  }
+  const pass = await query;
   if (!pass) {
     throw passNotFoundError();
   }
@@ -198,8 +212,51 @@ async function loadPassForUser({ requesterId, role, passId }) {
 }
 
 export async function getPassForUser({ requesterId, role, passId }) {
-  const pass = await loadPassForUser({ requesterId, role, passId });
-  return pass.toJSON();
+  const pass = await loadPassForUser({ requesterId, role, passId, includeQrToken: true });
+  const qrToken = pass.qrToken || null;
+
+  const guardIds = [pass.exitedBy, pass.enteredBy].filter(Boolean);
+  const [studentUser, profile, guards] = await Promise.all([
+    User.findById(pass.student).select("name username email").lean(),
+    StudentProfile.findOne({ user: pass.student }).lean(),
+    guardIds.length
+      ? User.find({ _id: { $in: guardIds } })
+          .select("name role")
+          .lean()
+      : Promise.resolve([]),
+  ]);
+
+  const guardById = new Map(guards.map((guard) => [String(guard._id), guard]));
+  const exitGuard = pass.exitedBy ? guardById.get(String(pass.exitedBy)) : null;
+  const entryGuard = pass.enteredBy ? guardById.get(String(pass.enteredBy)) : null;
+  const freshLivePhoto = withFreshSignedUrl(profile?.livePhoto, "image");
+
+  return {
+    pass: pass.toJSON(),
+    qrToken,
+    student: studentUser
+      ? {
+          id: String(studentUser._id),
+          studentId: profile?.enrollmentNumber || studentUser.username || String(studentUser._id),
+          fullName: profile?.fullName || studentUser.name || "",
+          name: studentUser.name || "",
+          username: studentUser.username || "",
+          enrollmentNumber: profile?.enrollmentNumber || null,
+          department: profile?.department || "",
+          year: profile?.year ?? null,
+          phone: profile?.phone || "",
+          hostelBlock: profile?.hostelBlock || "",
+          roomNumber: profile?.roomNumber || "",
+          photoUrl: freshLivePhoto?.url || "",
+        }
+      : null,
+    verification: {
+      exitedBy: exitGuard ? { id: String(exitGuard._id), name: exitGuard.name || "" } : null,
+      enteredBy: entryGuard ? { id: String(entryGuard._id), name: entryGuard.name || "" } : null,
+      profileVerificationStatus: profile?.verificationStatus || null,
+      profileVerifiedAt: profile?.verifiedAt || null,
+    },
+  };
 }
 
 export async function cancelPassForUser({ requesterId, role, passId }) {

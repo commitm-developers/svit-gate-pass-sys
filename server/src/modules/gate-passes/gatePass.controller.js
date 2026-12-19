@@ -41,7 +41,7 @@ export async function listPasses(req, res) {
 }
 
 export async function getPass(req, res) {
-  const pass = await getPassForUser({
+  const data = await getPassForUser({
     requesterId: req.user.id,
     role: req.user.role,
     passId: req.params.id,
@@ -49,7 +49,7 @@ export async function getPass(req, res) {
 
   res.status(200).json({
     success: true,
-    data: { pass },
+    data,
   });
 }
 

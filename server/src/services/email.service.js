@@ -56,11 +56,22 @@ export async function sendEmail(
   throw new AppError(500, ERROR_CODES.INTERNAL_ERROR, `Unsupported email provider: ${provider}`);
 }
 
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 /**
  * Sends a password reset email containing the single-use reset link.
  */
 export async function sendPasswordResetEmail({ to, name, resetUrl }, options) {
   const greeting = name ? `Hi ${name},` : "Hi,";
+  const escapedGreeting = escapeHtml(greeting);
+  const escapedResetUrl = escapeHtml(resetUrl);
   const subject = "Reset your SVIT Gate Pass password";
   const text = [
     greeting,
@@ -71,9 +82,9 @@ export async function sendPasswordResetEmail({ to, name, resetUrl }, options) {
     "This link expires shortly and can only be used once. If you did not request a reset, you can ignore this email.",
   ].join("\n");
   const html = [
-    `<p>${greeting}</p>`,
+    `<p>${escapedGreeting}</p>`,
     "<p>We received a request to reset your SVIT Gate Pass password.</p>",
-    `<p><a href="${resetUrl}">Reset your password</a></p>`,
+    `<p><a href="${escapedResetUrl}">Reset your password</a></p>`,
     "<p>This link expires shortly and can only be used once. If you did not request a reset, you can ignore this email.</p>",
   ].join("");
 

@@ -7,6 +7,7 @@ import { AppError } from "../../utils/AppError.js";
 import { logger } from "../../utils/logger.js";
 import { User } from "../auth/user.model.js";
 import { StudentProfile } from "../students/studentProfile.model.js";
+import { withFreshSignedUrl } from "../students/student.service.js";
 import { GatePass } from "./gatePass.model.js";
 import { ScanLog } from "./scanLog.model.js";
 import { transitionPassStatusAtomically } from "./passStateMachine.service.js";
@@ -102,6 +103,7 @@ async function buildStudentCard(pass) {
   }
 
   const studentDoc = studentUser.toJSON();
+  const freshLivePhoto = withFreshSignedUrl(profile?.livePhoto, "image");
 
   return {
     pass: pass.toJSON(),
@@ -111,7 +113,7 @@ async function buildStudentCard(pass) {
       name: studentDoc.name || "",
       email: studentDoc.email || "",
       username: studentDoc.username || "",
-      photoUrl: profile?.livePhoto?.url || "",
+      photoUrl: freshLivePhoto?.url || "",
       roomNo: profile?.roomNumber || "",
       hostelName: profile?.hostelBlock || "",
       enrollmentNo: profile?.enrollmentNumber || "",

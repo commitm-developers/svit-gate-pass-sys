@@ -125,3 +125,11 @@ export const forgotPasswordRateLimiter = createRateLimiter({
   getKeys: getIpAndAccountKeys,
   store: buildDefaultStore("auth-forgot", env.authRateLimit.loginWindowMs),
 });
+
+export const resetPasswordRateLimiter = createRateLimiter({
+  windowMs: env.authRateLimit.loginWindowMs,
+  max: env.authRateLimit.loginMax,
+  message: "Too many password reset attempts. Please try again later.",
+  getKeys: getIpKeys,
+  store: buildDefaultStore("auth-reset", env.authRateLimit.loginWindowMs),
+});

@@ -4,10 +4,11 @@ import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PassHistory from "../src/features/gatepass/components/PassHistory.jsx";
 import { useProfile } from "../src/features/profile/hooks/useProfile.js";
-import { cancelPass, getPasses } from "../src/features/gatepass/api.js";
+import { cancelPass, getPassById, getPasses } from "../src/features/gatepass/api.js";
 
 vi.mock("../src/features/gatepass/api.js", () => ({
   getPasses: vi.fn(),
+  getPassById: vi.fn(),
   createPass: vi.fn(),
   cancelPass: vi.fn(),
 }));
@@ -206,5 +207,167 @@ describe("PassHistory", () => {
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
 
     expect(await screen.findByText(/GP-2601-0001/)).toBeInTheDocument();
+  });
+
+  it("opens View Pass modal for a RETURNED pass with historical QR, student, pass, and guard details", async () => {
+    const returnedPass = makePass({
+      id: "pass-ret",
+      passNumber: "GP-2601-0099",
+      status: "RETURNED",
+      destination: "Nashik City",
+      purpose: "Medical checkup",
+      actualOutAt: "2026-01-15T05:00:00.000Z",
+      actualInAt: "2026-01-15T10:15:00.000Z",
+      isLate: false,
+    });
+    getPasses.mockResolvedValue(listPayload([returnedPass]));
+    getPassById.mockResolvedValue({
+      pass: returnedPass,
+      qrToken: "historical-qr-token",
+      student: {
+        fullName: "Aarav Patel",
+        photoUrl: "https://example.com/photo.jpg",
+        enrollmentNumber: "22CS001",
+        department: "Computer Engineering",
+        year: 3,
+        phone: "9876543210",
+      },
+      verification: {
+        exitedBy: { id: "g1", name: "Guard Ramesh" },
+        enteredBy: { id: "g2", name: "Guard Suresh" },
+        profileVerificationStatus: "VERIFIED",
+      },
+    });
+
+    renderHistory();
+    expect(await screen.findByText(/GP-2601-0099/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /view pass/i }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toBeInTheDocument();
+    expect(getPassById).toHaveBeenCalledWith("pass-ret");
+
+    expect(await screen.findByAltText(/gate pass qr code/i)).toHaveAttribute(
+      "src",
+      "data:image/png;base64,QRDATA",
+    );
+    expect(
+      screen.getByText(/historical qr code\. this pass has been returned/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/22CS001/)).toBeInTheDocument();
+    expect(screen.getByText("Computer Engineering")).toBeInTheDocument();
+    expect(screen.getByText("Year 3")).toBeInTheDocument();
+    expect(screen.getByText("9876543210")).toBeInTheDocument();
+    expect(screen.getByText("Nashik City")).toBeInTheDocument();
+    expect(screen.getByText("Guard Ramesh")).toBeInTheDocument();
+    expect(screen.getByText("Guard Suresh")).toBeInTheDocument();
+    expect(screen.getByText("On time")).toBeInTheDocument();
+
+    expect(screen.getByText("15 Jan 2026, 10:30 am")).toBeInTheDocument();
+    expect(screen.getByText("15 Jan 2026, 3:45 pm")).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: /^close$/i }).at(-1));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
+
+  it("opens View Pass modal for a CANCELLED pass with historical QR caption", async () => {
+    const cancelledPass = makePass({
+      id: "pass-can",
+      passNumber: "GP-2601-0102",
+      status: "CANCELLED",
+      cancelledAt: "2026-01-15T04:00:00.000Z",
+    });
+    getPasses.mockResolvedValue(listPayload([cancelledPass]));
+    getPassById.mockResolvedValue({
+      pass: cancelledPass,
+      qrToken: "cancelled-qr-token",
+      student: { fullName: "Aarav Patel", enrollmentNumber: "22CS001" },
+      verification: null,
+    });
+
+    renderHistory();
+    await screen.findByText(/GP-2601-0102/);
+    fireEvent.click(screen.getByRole("button", { name: /view pass/i }));
+
+    expect(
+      await screen.findByText(/historical qr code\. this pass was cancelled/i),
+    ).toBeInTheDocument();
+    expect(screen.getByAltText(/gate pass qr code/i)).toBeInTheDocument();
+  });
+
+  it("shows fallback message in View Pass modal when original QR is missing", async () => {
+    const expiredPass = makePass({
+      id: "pass-exp",
+      passNumber: "GP-2601-0100",
+      status: "EXPIRED",
+      expiredAt: "2026-01-15T12:00:00.000Z",
+    });
+    getPasses.mockResolvedValue(listPayload([expiredPass]));
+    getPassById.mockResolvedValue({
+      pass: expiredPass,
+      qrToken: null,
+      student: { fullName: "Aarav Patel", enrollmentNumber: "22CS001" },
+      verification: null,
+    });
+
+    renderHistory();
+    await screen.findByText(/GP-2601-0100/);
+    fireEvent.click(screen.getByRole("button", { name: /view pass/i }));
+
+    expect(
+      await screen.findByText(/original qr code is not available for this pass/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByAltText(/gate pass qr code/i)).not.toBeInTheDocument();
+  });
+
+  it("handles API errors and retry in View Pass modal, and blocks Escape while loading", async () => {
+    const outPass = makePass({ id: "pass-out", passNumber: "GP-2601-0101", status: "OUT" });
+    getPasses.mockResolvedValue(listPayload([outPass]));
+
+    let resolveDetail;
+    getPassById.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveDetail = resolve;
+      }),
+    );
+
+    renderHistory();
+    await screen.findByText(/GP-2601-0101/);
+    fireEvent.click(screen.getByRole("button", { name: /view pass/i }));
+
+    expect(await screen.findByText(/loading gate pass details/i)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    resolveDetail({
+      pass: outPass,
+      qrToken: "active-out-token",
+      student: { fullName: "Aarav Patel" },
+      verification: null,
+    });
+
+    expect(await screen.findByAltText(/gate pass qr code/i)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    getPassById
+      .mockRejectedValueOnce({ response: { data: { error: { message: "Pass load failed" } } } })
+      .mockResolvedValueOnce({
+        pass: outPass,
+        qrToken: "active-out-token",
+        student: { fullName: "Aarav Patel" },
+        verification: null,
+      });
+
+    fireEvent.click(screen.getByRole("button", { name: /view pass/i }));
+    expect(await screen.findByText("Pass load failed")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    expect(await screen.findByAltText(/gate pass qr code/i)).toBeInTheDocument();
   });
 });

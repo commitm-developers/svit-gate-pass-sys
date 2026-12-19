@@ -55,6 +55,7 @@ export async function forgotPassword(req, res) {
 
 export async function resetPassword(req, res) {
   const data = await resetUserPassword(req.body);
+  clearAuthCookie(res);
   res.status(200).json({
     success: true,
     data,

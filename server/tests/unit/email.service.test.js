@@ -112,4 +112,29 @@ describe("email.service", () => {
     expect(body.text).toContain("http://localhost:5173/reset-password?token=abc123");
     expect(body.html).toContain("http://localhost:5173/reset-password?token=abc123");
   });
+
+  it("sendPasswordResetEmail escapes HTML characters in user name", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: "re_reset_2" }),
+    });
+
+    await sendPasswordResetEmail(
+      {
+        to: "student@svit.edu.in",
+        name: '<script>alert("xss")</script>',
+        resetUrl: "http://localhost:5173/reset-password?token=abc123",
+      },
+      {
+        provider: "resend",
+        apiKey: "re_test_key_placeholder",
+        from: "noreply@svit.edu.in",
+        fetchImpl,
+      },
+    );
+
+    const body = JSON.parse(fetchImpl.mock.calls[0][1].body);
+    expect(body.html).not.toContain("<script>");
+    expect(body.html).toContain("&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;");
+  });
 });

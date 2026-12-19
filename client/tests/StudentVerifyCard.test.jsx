@@ -105,4 +105,14 @@ describe("StudentVerifyCard", () => {
     expect(screen.queryByAltText(/aarav patel photo/i)).not.toBeInTheDocument();
     expect(screen.getByText("AP")).toBeInTheDocument();
   });
+
+  it("falls back to initials when the photo fails to load", () => {
+    render(<StudentVerifyCard result={BASE_RESULT} onExit={vi.fn()} />);
+
+    const img = screen.getByAltText(/aarav patel photo/i);
+    fireEvent.error(img);
+
+    expect(screen.queryByAltText(/aarav patel photo/i)).not.toBeInTheDocument();
+    expect(screen.getByText("AP")).toBeInTheDocument();
+  });
 });

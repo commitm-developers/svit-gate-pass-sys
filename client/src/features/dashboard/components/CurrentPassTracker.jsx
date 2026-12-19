@@ -23,37 +23,45 @@ export default function CurrentPassTracker({ entry }) {
   }
 
   return (
-    <article className="card current-pass-tracker">
+    <article className="card-tint-lavender current-pass-tracker">
       <div className="row-between">
         <h3>{entry.passNumber || "Current pass"}</h3>
         <StatusBadge status={entry.status} />
       </div>
       <StatusProgress status={entry.status} />
-      <dl className="data-list">
+      <dl className="tracker-meta-grid">
         {entry.purpose && (
-          <>
+          <div className="tracker-meta-item">
             <dt>Purpose</dt>
             <dd>{entry.purpose}</dd>
-          </>
+          </div>
         )}
-        <dt>Planned out</dt>
-        <dd>{formatDate(entry.plannedOutAt)}</dd>
+        <div className="tracker-meta-item">
+          <dt>Planned out</dt>
+          <dd>{formatDate(entry.plannedOutAt)}</dd>
+        </div>
         {entry.actualOutAt && (
-          <>
+          <div className="tracker-meta-item">
             <dt>Actual out</dt>
             <dd>{formatDate(entry.actualOutAt)}</dd>
-          </>
+          </div>
         )}
-        <dt>Expected return</dt>
-        <dd>{formatDate(entry.expectedReturnAt)}</dd>
+        <div className="tracker-meta-item">
+          <dt>Expected return</dt>
+          <dd>{formatDate(entry.expectedReturnAt)}</dd>
+        </div>
         {entry.actualInAt && (
-          <>
+          <div className="tracker-meta-item">
             <dt>Actual in</dt>
             <dd>{formatDate(entry.actualInAt)}</dd>
-          </>
+          </div>
         )}
       </dl>
-      <Link to={ROUTES.HISTORY}>View pass</Link>
+      <div className="tracker-footer">
+        <Link className="button button-secondary" to={ROUTES.HISTORY}>
+          View pass
+        </Link>
+      </div>
     </article>
   );
 }
