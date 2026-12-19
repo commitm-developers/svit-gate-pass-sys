@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   buildCurrentlyOutList,
   buildDashboardSummary,
@@ -6,6 +6,7 @@ import {
   formatGatePassCsvRow,
   getStudentStats,
 } from "../../src/modules/dashboard/dashboard.service.js";
+import * as uploadService from "../../src/services/upload.service.js";
 
 const GRACE_MS = 30 * 60 * 1000;
 // Fixed midday IST so IST calendar buckets are deterministic anywhere.
@@ -254,35 +255,44 @@ describe("buildCurrentlyOutList", () => {
       expectedReturnAt: ist("2026-01-17T10:00:00+05:30"),
     });
 
-    const list = buildCurrentlyOutList({
-      passes: [withProfile, withoutProfile],
-      usersById,
-      profilesByUser,
-    });
-    const [first, second] = list.students;
+    const signSpy = vi
+      .spyOn(uploadService, "getSignedFileUrl")
+      .mockReturnValue("https://signed.example/fresh-photo.jpg");
 
-    expect(first).toMatchObject({
-      passNumber: "GP-2601-0001",
-      status: "OUT",
-      studentName: "Aarav Patel",
-      username: "aarav",
-      enrollmentNo: "22CS001",
-      photoUrl: "https://example.com/photo.jpg",
-      hostelBlock: "Boys Hostel A",
-      roomNumber: "214",
-      destination: "Home visit",
-      purpose: "Home visit",
-    });
-    expect(first.actualOutAt.getTime()).toBe(ist("2026-01-15T09:05:00+05:30").getTime());
-    expect(first.expectedReturnAt.getTime()).toBe(ist("2026-01-16T10:00:00+05:30").getTime());
+    try {
+      const list = buildCurrentlyOutList({
+        passes: [withProfile, withoutProfile],
+        usersById,
+        profilesByUser,
+      });
+      const [first, second] = list.students;
 
-    expect(second).toMatchObject({
-      studentId: "student-2",
-      studentName: "",
-      photoUrl: "",
-      hostelBlock: "",
-      roomNumber: "",
-    });
+      expect(signSpy).toHaveBeenCalledWith("photo-1", { resourceType: "image", format: "jpg" });
+      expect(first).toMatchObject({
+        passNumber: "GP-2601-0001",
+        status: "OUT",
+        studentName: "Aarav Patel",
+        username: "aarav",
+        enrollmentNo: "22CS001",
+        photoUrl: "https://signed.example/fresh-photo.jpg",
+        hostelBlock: "Boys Hostel A",
+        roomNumber: "214",
+        destination: "Home visit",
+        purpose: "Home visit",
+      });
+      expect(first.actualOutAt.getTime()).toBe(ist("2026-01-15T09:05:00+05:30").getTime());
+      expect(first.expectedReturnAt.getTime()).toBe(ist("2026-01-16T10:00:00+05:30").getTime());
+
+      expect(second).toMatchObject({
+        studentId: "student-2",
+        studentName: "",
+        photoUrl: "",
+        hostelBlock: "",
+        roomNumber: "",
+      });
+    } finally {
+      signSpy.mockRestore();
+    }
   });
 
   it("returns an empty list for no passes", () => {
@@ -348,5 +358,19 @@ describe("formatGatePassCsvRow", () => {
     expect(row).toContain("2026-01-15T03:30:00.000Z");
     expect(row.startsWith("GP-2601-0001,student-1,")).toBe(true);
     expect(row).not.toContain("undefined");
+  });
+
+  it("neutralizes spreadsheet formula injection prefixes", () => {
+    const formulas = ["=1+1", "+cmd|' /C calc'!A0", "-2+3", "@SUM(A1)", "\t=1", "\r=1"];
+    for (const payload of formulas) {
+      const row = formatGatePassCsvRow({
+        passNumber: "GP-2601-0002",
+        student: "student-1",
+        purpose: payload,
+        status: "OUT",
+      });
+      const purposeCell = row.split(",")[2];
+      expect(purposeCell.startsWith("'") || purposeCell.startsWith("\"'")).toBe(true);
+    }
   });
 });

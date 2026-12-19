@@ -31,6 +31,9 @@ vi.mock("../../src/services/upload.service.js", () => ({
   deletePrivateFile: vi.fn(async () => ({ result: "ok" })),
 }));
 
+const VALID_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const VALID_PDF = Buffer.from("%PDF-1.4\n");
+
 describe("Student profile photo/certificate uploads", () => {
   let mongoServer;
 
@@ -79,7 +82,7 @@ describe("Student profile photo/certificate uploads", () => {
   }
 
   it("returns 401 without a session and 403 for non-students", async () => {
-    const png = Buffer.from("fake-png");
+    const png = VALID_PNG;
 
     const unauth = await attachFile(
       request(app).post("/api/v1/profile/photo"),
@@ -108,7 +111,7 @@ describe("Student profile photo/certificate uploads", () => {
     const res = await attachFile(
       request(app).post("/api/v1/profile/photo").set("Cookie", student.cookie),
       "photo",
-      Buffer.from("fake-png"),
+      VALID_PNG,
       "live.png",
       "image/png",
     );
@@ -184,7 +187,7 @@ describe("Student profile photo/certificate uploads", () => {
     const res = await attachFile(
       request(app).post("/api/v1/profile/certificate").set("Cookie", student.cookie),
       "certificate",
-      Buffer.from("fake-pdf"),
+      VALID_PDF,
       "hostel.pdf",
       "application/pdf",
     );
@@ -247,14 +250,14 @@ describe("Student profile photo/certificate uploads", () => {
     await attachFile(
       request(app).post("/api/v1/profile/photo").set("Cookie", student.cookie),
       "photo",
-      Buffer.from("fake-png"),
+      VALID_PNG,
       "live.png",
       "image/png",
     );
     await attachFile(
       request(app).post("/api/v1/profile/certificate").set("Cookie", student.cookie),
       "certificate",
-      Buffer.from("fake-pdf"),
+      VALID_PDF,
       "hostel.pdf",
       "application/pdf",
     );
@@ -279,7 +282,7 @@ describe("Student profile photo/certificate uploads", () => {
     const res = await request(app)
       .post("/api/v1/profile/certificate")
       .set("Cookie", cookie)
-      .attach("certificate", Buffer.from("new-img"), {
+      .attach("certificate", VALID_PNG, {
         filename: "new-cert.png",
         contentType: "image/png",
       });

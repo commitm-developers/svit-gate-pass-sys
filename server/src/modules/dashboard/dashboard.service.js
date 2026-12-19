@@ -6,6 +6,7 @@ import { User } from "../auth/user.model.js";
 import { GatePass } from "../gate-passes/gatePass.model.js";
 import { PASS_STATUSES, PASS_STATUS_VALUES } from "../../constants/passStatus.js";
 import { StudentProfile } from "../students/studentProfile.model.js";
+import { withFreshSignedUrl } from "../students/student.service.js";
 import { AppError } from "../../utils/AppError.js";
 
 const IST_TIME_ZONE = "Asia/Kolkata";
@@ -225,6 +226,8 @@ export function buildCurrentlyOutList({
     const user = usersById.get(studentId);
     const profile = profilesByUser.get(studentId);
 
+    const freshLivePhoto = withFreshSignedUrl(profile?.livePhoto, "image");
+
     return {
       id: String(pass._id || pass.id),
       passNumber: pass.passNumber || "",
@@ -233,7 +236,7 @@ export function buildCurrentlyOutList({
       studentName: user?.name || profile?.fullName || "",
       username: user?.username || "",
       enrollmentNo: profile?.enrollmentNumber || "",
-      photoUrl: profile?.livePhoto?.url || "",
+      photoUrl: freshLivePhoto?.url || "",
       hostelBlock: profile?.hostelBlock || "",
       roomNumber: profile?.roomNumber || "",
       destination: pass.destination || pass.purpose || "",
@@ -356,7 +359,11 @@ export const GATE_PASS_CSV_HEADERS = Object.freeze([
 
 function escapeCsvValue(value) {
   if (value === null || value === undefined) return "";
-  const text = value instanceof Date ? value.toISOString() : String(value);
+  let text = value instanceof Date ? value.toISOString() : String(value);
+  // Neutralize spreadsheet formula injection (OWASP CSV injection).
+  if (/^[=+\-@\t\r]/.test(text)) {
+    text = `'${text}`;
+  }
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
