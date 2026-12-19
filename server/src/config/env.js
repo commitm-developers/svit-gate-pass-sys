@@ -24,7 +24,10 @@ const baseSchema = z.object({
   JWT_SECRET: z.string().min(32, "must be at least 32 characters"),
   JWT_EXPIRES_IN: z.string().default("1d"),
   QR_SECRET: z.string().min(32, "must be at least 32 characters"),
-  CLIENT_URL: z.string().default("http://localhost:5173"),
+  CLIENT_URL: z
+    .string()
+    .default("http://localhost:5173")
+    .refine(isValidClientUrlList, "must contain valid comma-separated http(s) origins"),
   LOG_LEVEL: z.preprocess(
     emptyToUndefined,
     z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
@@ -48,6 +51,14 @@ const baseSchema = z.object({
     .positive()
     .default(60 * 60 * 1000),
   AUTH_REGISTER_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
+  SCAN_RATE_LIMIT_WINDOW_MS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().positive().default(60_000),
+  ),
+  SCAN_RATE_LIMIT_MAX: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().positive().default(60),
+  ),
   PASS_EXPIRY_INTERVAL_MS: z.preprocess(
     emptyToUndefined,
     z.coerce.number().int().positive().default(60_000),
@@ -66,78 +77,35 @@ const baseSchema = z.object({
       .number()
       .int()
       .positive()
-      .default(15 * 60 * 1000),
-    AUTH_LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
-    AUTH_REGISTER_RATE_LIMIT_WINDOW_MS: z.coerce
+      .default(7 * 24 * 60 * 60 * 1000),
+  ),
+  PASS_EARLY_CHECKIN_MS: z.preprocess(
+    emptyToUndefined,
+    z.coerce
+      .number()
+      .int()
+      .min(0)
+      .default(60 * 60 * 1000),
+  ),
+  EMAIL_PROVIDER: z.preprocess(emptyToUndefined, z.enum(["console", "resend"]).default("console")),
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1).default("SVIT Gate Pass <onboarding@resend.dev>"),
+  ),
+  PASSWORD_RESET_TOKEN_TTL_MS: z.preprocess(
+    emptyToUndefined,
+    z.coerce
       .number()
       .int()
       .positive()
-      .default(60 * 60 * 1000),
-    AUTH_REGISTER_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
-    SCAN_RATE_LIMIT_WINDOW_MS: z.preprocess(
-      emptyToUndefined,
-      z.coerce.number().int().positive().default(60_000),
-    ),
-    SCAN_RATE_LIMIT_MAX: z.preprocess(
-      emptyToUndefined,
-      z.coerce.number().int().positive().default(60),
-    ),
-    PASS_EXPIRY_INTERVAL_MS: z.preprocess(
-      emptyToUndefined,
-      z.coerce.number().int().positive().default(60_000),
-    ),
-    PASS_OVERDUE_GRACE_MS: z.preprocess(
-      emptyToUndefined,
-      z.coerce
-        .number()
-        .int()
-        .min(0)
-        .default(30 * 60 * 1000),
-    ),
-    PASS_MAX_DURATION_MS: z.preprocess(
-      emptyToUndefined,
-      z.coerce
-        .number()
-        .int()
-        .positive()
-        .default(7 * 24 * 60 * 60 * 1000),
-    ),
-    PASS_EARLY_CHECKIN_MS: z.preprocess(
-      emptyToUndefined,
-      z.coerce
-        .number()
-        .int()
-        .min(0)
-        .default(60 * 60 * 1000),
-    ),
-    EMAIL_PROVIDER: z.preprocess(emptyToUndefined, z.enum(["console", "resend"]).default("console")),
-    RESEND_API_KEY: z.string().optional(),
-    EMAIL_FROM: z.preprocess(
-      emptyToUndefined,
-      z.string().trim().min(1).default("SVIT Gate Pass <onboarding@resend.dev>"),
-    ),
-    PASSWORD_RESET_TOKEN_TTL_MS: z.preprocess(
-      emptyToUndefined,
-      z.coerce
-        .number()
-        .int()
-        .positive()
-        .default(15 * 60 * 1000),
-    ),
-    REQUIRE_PROFILE_VERIFICATION: z.preprocess(
-      emptyToUndefined,
-      z.enum(["true", "false"]).optional(),
-    ),
-  })
-  .superRefine((data, ctx) => {
-    if (data.JWT_SECRET && data.QR_SECRET && data.JWT_SECRET === data.QR_SECRET) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["QR_SECRET"],
-        message: "must be different from JWT_SECRET",
-      });
-    }
-  });
+      .default(15 * 60 * 1000),
+  ),
+  REQUIRE_PROFILE_VERIFICATION: z.preprocess(
+    emptyToUndefined,
+    z.enum(["true", "false"]).optional(),
+  ),
+});
 
 function isAllowedProductionOrigin(origin) {
   return (
@@ -174,7 +142,7 @@ const schema = baseSchema.superRefine((data, ctx) => {
 });
 
 // Every variable the app reads. A test checks that .env.example lists all of them.
-export const ENV_KEYS = Object.keys(schema._def?.shape ?? schema.shape);
+export const ENV_KEYS = Object.keys(baseSchema.shape);
 
 function formatIssue(issue) {
   const name = issue.path.join(".");

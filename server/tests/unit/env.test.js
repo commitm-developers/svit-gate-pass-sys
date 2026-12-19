@@ -125,6 +125,14 @@ describe("parseEnv", () => {
       }).ok,
     ).toBe(true);
   });
+
+  it("rejects invalid CLIENT_URL origins and accepts comma-separated http(s) origins", () => {
+    expect(parseEnv({ ...valid, CLIENT_URL: "javascript:alert(1)" }).ok).toBe(false);
+    expect(parseEnv({ ...valid, CLIENT_URL: "   " }).ok).toBe(false);
+    expect(
+      parseEnv({ ...valid, CLIENT_URL: "https://app.example.com, http://localhost:5173" }).ok,
+    ).toBe(true);
+  });
 });
 
 describe(".env.example", () => {
