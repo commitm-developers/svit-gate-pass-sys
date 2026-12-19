@@ -3,7 +3,7 @@ import express from "express";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
 import { env } from "./config/env.js";
-import { corsMiddleware } from "./config/cors.js";
+import { corsMiddleware, verifyRequestOrigin } from "./config/cors.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { notFound } from "./middleware/notFound.js";
 import apiRoutes from "./modules/index.js";
@@ -31,6 +31,7 @@ app.use(
 );
 app.use(helmet());
 app.use(corsMiddleware);
+app.use(verifyRequestOrigin);
 app.use(express.json({ limit: "10kb" }));
 app.use(express.urlencoded({ extended: false, limit: "10kb" }));
 

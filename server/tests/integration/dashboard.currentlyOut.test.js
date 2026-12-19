@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import jwt from "jsonwebtoken";
 import request from "supertest";
@@ -12,6 +12,7 @@ import { AUTH_COOKIE_NAME } from "../../src/modules/auth/auth.service.js";
 import { User } from "../../src/modules/auth/user.model.js";
 import { GatePass } from "../../src/modules/gate-passes/gatePass.model.js";
 import { StudentProfile } from "../../src/modules/students/studentProfile.model.js";
+import * as uploadService from "../../src/services/upload.service.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -121,29 +122,38 @@ describe("GET /api/v1/dashboard/admin/currently-out", () => {
     await createPassDirect(outStudent.user.id, { status: PASS_STATUSES.GENERATED });
     await createPassDirect(overdueStudent.user.id, { status: PASS_STATUSES.RETURNED });
 
-    const res = await getCurrentlyOut(security.cookie);
+    const signSpy = vi
+      .spyOn(uploadService, "getSignedFileUrl")
+      .mockReturnValue("https://signed.example/fresh-photo.jpg");
 
-    expect(res.status).toBe(200);
-    expect(res.body.data).toMatchObject({ count: 2, overdueCount: 1, outCount: 1 });
+    try {
+      const res = await getCurrentlyOut(security.cookie);
 
-    const [first, second] = res.body.data.students;
-    expect(first).toMatchObject({
-      status: PASS_STATUSES.OVERDUE,
-      studentId: overdueStudent.user.id,
-      studentName: "Test User",
-      photoUrl: "https://example.com/photo.jpg",
-      hostelBlock: "Boys Hostel A",
-      roomNumber: "315",
-      destination: "Home visit",
-    });
-    expect(new Date(first.expectedReturnAt).getTime()).toBe(now - DAY_MS);
-    expect(new Date(first.actualOutAt).getTime()).toBeLessThan(now);
+      expect(res.status).toBe(200);
+      expect(res.body.data).toMatchObject({ count: 2, overdueCount: 1, outCount: 1 });
+      expect(signSpy).toHaveBeenCalledWith("photo-1", { resourceType: "image", format: "jpg" });
 
-    expect(second).toMatchObject({
-      status: PASS_STATUSES.OUT,
-      studentId: outStudent.user.id,
-      roomNumber: "214",
-    });
+      const [first, second] = res.body.data.students;
+      expect(first).toMatchObject({
+        status: PASS_STATUSES.OVERDUE,
+        studentId: overdueStudent.user.id,
+        studentName: "Test User",
+        photoUrl: "https://signed.example/fresh-photo.jpg",
+        hostelBlock: "Boys Hostel A",
+        roomNumber: "315",
+        destination: "Home visit",
+      });
+      expect(new Date(first.expectedReturnAt).getTime()).toBe(now - DAY_MS);
+      expect(new Date(first.actualOutAt).getTime()).toBeLessThan(now);
+
+      expect(second).toMatchObject({
+        status: PASS_STATUSES.OUT,
+        studentId: outStudent.user.id,
+        roomNumber: "214",
+      });
+    } finally {
+      signSpy.mockRestore();
+    }
   });
 
   it("returns an empty list when nobody is out, and is accessible to admins", async () => {

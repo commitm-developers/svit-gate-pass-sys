@@ -92,7 +92,8 @@ describe("parseEnv", () => {
   });
 
   it("rejects identical JWT_SECRET and QR_SECRET", () => {
-    const result = parseEnv({ ...valid, QR_SECRET: valid.JWT_SECRET });
+    const same = "x".repeat(32);
+    const result = parseEnv({ ...valid, JWT_SECRET: same, QR_SECRET: same });
     expect(result.ok).toBe(false);
     expect(result.errors.join(" ")).toContain("QR_SECRET");
   });
