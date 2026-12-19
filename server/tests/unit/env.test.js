@@ -90,6 +90,21 @@ describe("parseEnv", () => {
   it("rejects a short QR_SECRET", () => {
     expect(parseEnv({ ...valid, QR_SECRET: "short" }).ok).toBe(false);
   });
+
+  it("rejects identical JWT_SECRET and QR_SECRET", () => {
+    const same = "x".repeat(32);
+    const result = parseEnv({ ...valid, JWT_SECRET: same, QR_SECRET: same });
+    expect(result.ok).toBe(false);
+    expect(result.errors.join(" ")).toContain("QR_SECRET");
+  });
+
+  it("rejects invalid CLIENT_URL origins and accepts comma-separated http(s) origins", () => {
+    expect(parseEnv({ ...valid, CLIENT_URL: "javascript:alert(1)" }).ok).toBe(false);
+    expect(parseEnv({ ...valid, CLIENT_URL: "   " }).ok).toBe(false);
+    expect(
+      parseEnv({ ...valid, CLIENT_URL: "https://app.example.com, http://localhost:5173" }).ok,
+    ).toBe(true);
+  });
 });
 
 describe(".env.example", () => {

@@ -202,7 +202,7 @@ describe("Staff profile APIs", () => {
     const res = await request(app)
       .post("/api/v1/staff-profile/id-card-photo")
       .set("Cookie", security.cookie)
-      .attach("photo", Buffer.from("fake-png"), {
+      .attach("photo", Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), {
         filename: "id-card.png",
         contentType: "image/png",
       });
@@ -226,7 +226,7 @@ describe("Staff profile APIs", () => {
     const adminRes = await request(app)
       .post("/api/v1/staff-profile/id-card-photo")
       .set("Cookie", admin.cookie)
-      .attach("photo", Buffer.from("fake-jpg"), {
+      .attach("photo", Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]), {
         filename: "admin-id.jpg",
         contentType: "image/jpeg",
       });

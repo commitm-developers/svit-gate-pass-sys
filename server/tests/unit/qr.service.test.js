@@ -169,4 +169,13 @@ describe("verifyQrToken rejection", () => {
       expectQrError(() => verifyQrToken(bad), ERROR_CODES.QR_INVALID);
     }
   });
+
+  it("rejects tokens signed with a non-HS256 algorithm", () => {
+    const hs384 = jwt.sign({ sub: PASS_ID }, env.qrSecret, {
+      algorithm: "HS384",
+      expiresIn: 3600,
+      jwtid: generateQrNonce(),
+    });
+    expectQrError(() => verifyQrToken(hs384), ERROR_CODES.QR_INVALID);
+  });
 });

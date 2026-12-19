@@ -2,93 +2,125 @@ import "dotenv/config";
 import { z } from "zod";
 
 const MONGO_URI_PATTERN = /^mongodb(\+srv)?:\/\//;
+const HTTP_ORIGIN_PATTERN = /^https?:\/\/[^/\s?#]+$/i;
+
+function isValidClientUrlList(value) {
+  const origins = String(value || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  return origins.length > 0 && origins.every((origin) => HTTP_ORIGIN_PATTERN.test(origin));
+}
 
 // Optional numeric settings may be copied from .env.example as "KEY=".
 // Treat empty as unset so the schema default applies instead of
 // coercing "" to 0.
 const emptyToUndefined = (value) => (value === "" ? undefined : value);
 
-const schema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  PORT: z.coerce.number().int().positive().default(5000),
-  MONGODB_URI: z.string().regex(MONGO_URI_PATTERN, "must start with mongodb:// or mongodb+srv://"),
-  JWT_SECRET: z.string().min(32, "must be at least 32 characters"),
-  JWT_EXPIRES_IN: z.string().default("1d"),
-  QR_SECRET: z.string().min(32, "must be at least 32 characters"),
-  CLIENT_URL: z.string().default("http://localhost:5173"),
-  LOG_LEVEL: z.preprocess(
-    emptyToUndefined,
-    z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
-  ),
-  CLOUDINARY_CLOUD_NAME: z.string().optional(),
-  CLOUDINARY_API_KEY: z.string().optional(),
-  CLOUDINARY_API_SECRET: z.string().optional(),
-  ADMIN_USERNAME: z.string().optional(),
-  ADMIN_EMAIL: z.string().optional(),
-  ADMIN_PASSWORD: z.string().optional(),
-  ADMIN_NAME: z.string().optional(),
-  AUTH_LOGIN_RATE_LIMIT_WINDOW_MS: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(15 * 60 * 1000),
-  AUTH_LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
-  AUTH_REGISTER_RATE_LIMIT_WINDOW_MS: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(60 * 60 * 1000),
-  AUTH_REGISTER_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
-  PASS_EXPIRY_INTERVAL_MS: z.preprocess(
-    emptyToUndefined,
-    z.coerce.number().int().positive().default(60_000),
-  ),
-  PASS_OVERDUE_GRACE_MS: z.preprocess(
-    emptyToUndefined,
-    z.coerce
-      .number()
-      .int()
-      .min(0)
-      .default(30 * 60 * 1000),
-  ),
-  PASS_MAX_DURATION_MS: z.preprocess(
-    emptyToUndefined,
-    z.coerce
-      .number()
-      .int()
-      .positive()
-      .default(7 * 24 * 60 * 60 * 1000),
-  ),
-  PASS_EARLY_CHECKIN_MS: z.preprocess(
-    emptyToUndefined,
-    z.coerce
-      .number()
-      .int()
-      .min(0)
-      .default(60 * 60 * 1000),
-  ),
-  EMAIL_PROVIDER: z.preprocess(emptyToUndefined, z.enum(["console", "resend"]).default("console")),
-  RESEND_API_KEY: z.string().optional(),
-  EMAIL_FROM: z.preprocess(
-    emptyToUndefined,
-    z.string().trim().min(1).default("SVIT Gate Pass <onboarding@resend.dev>"),
-  ),
-  PASSWORD_RESET_TOKEN_TTL_MS: z.preprocess(
-    emptyToUndefined,
-    z.coerce
+const schema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    PORT: z.coerce.number().int().positive().default(5000),
+    MONGODB_URI: z
+      .string()
+      .regex(MONGO_URI_PATTERN, "must start with mongodb:// or mongodb+srv://"),
+    JWT_SECRET: z.string().min(32, "must be at least 32 characters"),
+    JWT_EXPIRES_IN: z.string().default("1d"),
+    QR_SECRET: z.string().min(32, "must be at least 32 characters"),
+    CLIENT_URL: z
+      .string()
+      .default("http://localhost:5173")
+      .refine(isValidClientUrlList, "must contain valid comma-separated http(s) origins"),
+    LOG_LEVEL: z.preprocess(
+      emptyToUndefined,
+      z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
+    ),
+    CLOUDINARY_CLOUD_NAME: z.string().optional(),
+    CLOUDINARY_API_KEY: z.string().optional(),
+    CLOUDINARY_API_SECRET: z.string().optional(),
+    ADMIN_USERNAME: z.string().optional(),
+    ADMIN_EMAIL: z.string().optional(),
+    ADMIN_PASSWORD: z.string().optional(),
+    ADMIN_NAME: z.string().optional(),
+    AUTH_LOGIN_RATE_LIMIT_WINDOW_MS: z.coerce
       .number()
       .int()
       .positive()
       .default(15 * 60 * 1000),
-  ),
-  REQUIRE_PROFILE_VERIFICATION: z.preprocess(
-    emptyToUndefined,
-    z.enum(["true", "false"]).optional(),
-  ),
-});
+    AUTH_LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+    AUTH_REGISTER_RATE_LIMIT_WINDOW_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(60 * 60 * 1000),
+    AUTH_REGISTER_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
+    SCAN_RATE_LIMIT_WINDOW_MS: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().positive().default(60_000),
+    ),
+    SCAN_RATE_LIMIT_MAX: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().positive().default(60),
+    ),
+    PASS_EXPIRY_INTERVAL_MS: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().positive().default(60_000),
+    ),
+    PASS_OVERDUE_GRACE_MS: z.preprocess(
+      emptyToUndefined,
+      z.coerce
+        .number()
+        .int()
+        .min(0)
+        .default(30 * 60 * 1000),
+    ),
+    PASS_MAX_DURATION_MS: z.preprocess(
+      emptyToUndefined,
+      z.coerce
+        .number()
+        .int()
+        .positive()
+        .default(7 * 24 * 60 * 60 * 1000),
+    ),
+    PASS_EARLY_CHECKIN_MS: z.preprocess(
+      emptyToUndefined,
+      z.coerce
+        .number()
+        .int()
+        .min(0)
+        .default(60 * 60 * 1000),
+    ),
+    EMAIL_PROVIDER: z.preprocess(emptyToUndefined, z.enum(["console", "resend"]).default("console")),
+    RESEND_API_KEY: z.string().optional(),
+    EMAIL_FROM: z.preprocess(
+      emptyToUndefined,
+      z.string().trim().min(1).default("SVIT Gate Pass <onboarding@resend.dev>"),
+    ),
+    PASSWORD_RESET_TOKEN_TTL_MS: z.preprocess(
+      emptyToUndefined,
+      z.coerce
+        .number()
+        .int()
+        .positive()
+        .default(15 * 60 * 1000),
+    ),
+    REQUIRE_PROFILE_VERIFICATION: z.preprocess(
+      emptyToUndefined,
+      z.enum(["true", "false"]).optional(),
+    ),
+  })
+  .superRefine((data, ctx) => {
+    if (data.JWT_SECRET && data.QR_SECRET && data.JWT_SECRET === data.QR_SECRET) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["QR_SECRET"],
+        message: "must be different from JWT_SECRET",
+      });
+    }
+  });
 
 // Every variable the app reads. A test checks that .env.example lists all of them.
-export const ENV_KEYS = Object.keys(schema.shape);
+export const ENV_KEYS = Object.keys(schema._def?.shape ?? schema.shape);
 
 function formatIssue(issue) {
   const name = issue.path.join(".");
@@ -145,6 +177,10 @@ export const env = Object.freeze({
     loginMax: data.AUTH_LOGIN_RATE_LIMIT_MAX,
     registerWindowMs: data.AUTH_REGISTER_RATE_LIMIT_WINDOW_MS,
     registerMax: data.AUTH_REGISTER_RATE_LIMIT_MAX,
+  }),
+  scanRateLimit: Object.freeze({
+    windowMs: data.SCAN_RATE_LIMIT_WINDOW_MS,
+    max: data.SCAN_RATE_LIMIT_MAX,
   }),
   passExpiryIntervalMs: data.PASS_EXPIRY_INTERVAL_MS,
   passOverdueGraceMs: data.PASS_OVERDUE_GRACE_MS,

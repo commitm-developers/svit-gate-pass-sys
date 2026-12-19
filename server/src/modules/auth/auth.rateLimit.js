@@ -126,10 +126,25 @@ export const forgotPasswordRateLimiter = createRateLimiter({
   store: buildDefaultStore("auth-forgot", env.authRateLimit.loginWindowMs),
 });
 
+export function getUserOrIpKeys(req) {
+  if (req.user?.id) {
+    return [`user:${req.user.id}`];
+  }
+  return getIpKeys(req);
+}
+
 export const resetPasswordRateLimiter = createRateLimiter({
   windowMs: env.authRateLimit.loginWindowMs,
   max: env.authRateLimit.loginMax,
   message: "Too many password reset attempts. Please try again later.",
   getKeys: getIpKeys,
   store: buildDefaultStore("auth-reset", env.authRateLimit.loginWindowMs),
+});
+
+export const scanRateLimiter = createRateLimiter({
+  windowMs: env.scanRateLimit.windowMs,
+  max: env.scanRateLimit.max,
+  message: "Too many scan attempts. Please slow down and try again.",
+  getKeys: getUserOrIpKeys,
+  store: buildDefaultStore("scan", env.scanRateLimit.windowMs),
 });
