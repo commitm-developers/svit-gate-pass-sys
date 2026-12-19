@@ -8,7 +8,7 @@ const MONGO_URI_PATTERN = /^mongodb(\+srv)?:\/\//;
 // coercing "" to 0.
 const emptyToUndefined = (value) => (value === "" ? undefined : value);
 
-const schema = z.object({
+const baseSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(5000),
   MONGODB_URI: z.string().regex(MONGO_URI_PATTERN, "must start with mongodb:// or mongodb+srv://"),
@@ -87,8 +87,42 @@ const schema = z.object({
   ),
 });
 
+function isAllowedProductionOrigin(origin) {
+  return (
+    origin.startsWith("https://") ||
+    origin.startsWith("http://localhost:") ||
+    origin === "http://localhost" ||
+    origin.startsWith("http://127.0.0.1:") ||
+    origin === "http://127.0.0.1"
+  );
+}
+
+const schema = baseSchema.superRefine((data, ctx) => {
+  if (data.JWT_SECRET && data.QR_SECRET && data.JWT_SECRET === data.QR_SECRET) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["QR_SECRET"],
+      message: "must be different from JWT_SECRET",
+    });
+  }
+
+  if (data.NODE_ENV === "production") {
+    const origins = data.CLIENT_URL.split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean);
+    const hasInvalidOrigin = origins.some((origin) => !isAllowedProductionOrigin(origin));
+    if (origins.length === 0 || hasInvalidOrigin) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["CLIENT_URL"],
+        message: "must use https:// origins in production (except localhost)",
+      });
+    }
+  }
+});
+
 // Every variable the app reads. A test checks that .env.example lists all of them.
-export const ENV_KEYS = Object.keys(schema.shape);
+export const ENV_KEYS = Object.keys(baseSchema.shape);
 
 function formatIssue(issue) {
   const name = issue.path.join(".");

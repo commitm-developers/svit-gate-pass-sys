@@ -90,6 +90,40 @@ describe("parseEnv", () => {
   it("rejects a short QR_SECRET", () => {
     expect(parseEnv({ ...valid, QR_SECRET: "short" }).ok).toBe(false);
   });
+
+  it("rejects identical JWT_SECRET and QR_SECRET", () => {
+    const result = parseEnv({ ...valid, QR_SECRET: valid.JWT_SECRET });
+    expect(result.ok).toBe(false);
+    expect(result.errors.join(" ")).toContain("QR_SECRET");
+  });
+
+  it("rejects non-HTTPS remote CLIENT_URL in production", () => {
+    const result = parseEnv({
+      ...valid,
+      NODE_ENV: "production",
+      CLIENT_URL: "http://sgps-staging.pages.dev",
+    });
+    expect(result.ok).toBe(false);
+    expect(result.errors.join(" ")).toContain("CLIENT_URL");
+  });
+
+  it("accepts HTTPS CLIENT_URL and localhost in production", () => {
+    expect(
+      parseEnv({
+        ...valid,
+        NODE_ENV: "production",
+        CLIENT_URL: "https://sgps-staging.pages.dev",
+      }).ok,
+    ).toBe(true);
+
+    expect(
+      parseEnv({
+        ...valid,
+        NODE_ENV: "production",
+        CLIENT_URL: "http://localhost:5173",
+      }).ok,
+    ).toBe(true);
+  });
 });
 
 describe(".env.example", () => {
