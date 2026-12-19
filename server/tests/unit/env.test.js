@@ -98,6 +98,34 @@ describe("parseEnv", () => {
     expect(result.errors.join(" ")).toContain("QR_SECRET");
   });
 
+  it("rejects non-HTTPS remote CLIENT_URL in production", () => {
+    const result = parseEnv({
+      ...valid,
+      NODE_ENV: "production",
+      CLIENT_URL: "http://sgps-staging.pages.dev",
+    });
+    expect(result.ok).toBe(false);
+    expect(result.errors.join(" ")).toContain("CLIENT_URL");
+  });
+
+  it("accepts HTTPS CLIENT_URL and localhost in production", () => {
+    expect(
+      parseEnv({
+        ...valid,
+        NODE_ENV: "production",
+        CLIENT_URL: "https://sgps-staging.pages.dev",
+      }).ok,
+    ).toBe(true);
+
+    expect(
+      parseEnv({
+        ...valid,
+        NODE_ENV: "production",
+        CLIENT_URL: "http://localhost:5173",
+      }).ok,
+    ).toBe(true);
+  });
+
   it("rejects invalid CLIENT_URL origins and accepts comma-separated http(s) origins", () => {
     expect(parseEnv({ ...valid, CLIENT_URL: "javascript:alert(1)" }).ok).toBe(false);
     expect(parseEnv({ ...valid, CLIENT_URL: "   " }).ok).toBe(false);
