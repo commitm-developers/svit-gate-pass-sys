@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import logoMarkUrl from "../../../assets/brand/logo-mark.png";
+import { sgpsIcon as logoMarkUrl } from "../../../assets/index.js";
 import EmptyState from "../../../components/common/EmptyState.jsx";
 import ErrorState from "../../../components/common/ErrorState.jsx";
 import Button from "../../../components/ui/Button.jsx";

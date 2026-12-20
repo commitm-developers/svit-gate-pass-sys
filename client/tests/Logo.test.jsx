@@ -7,7 +7,7 @@ describe("Logo", () => {
     render(<Logo />);
     const img = screen.getByRole("img", { name: "SGPS - SVIT Gate Pass System" });
     expect(img).toBeInTheDocument();
-    expect(img).toHaveAttribute("src", expect.stringContaining("logo-full.png"));
+    expect(img).toHaveAttribute("src", expect.stringContaining("SGPS-logo.svg"));
   });
 
   it("renders with empty alt text when decorative is true", () => {
@@ -19,14 +19,14 @@ describe("Logo", () => {
   it("uses mark source when variant is mark", () => {
     render(<Logo variant="mark" />);
     const img = screen.getByRole("img", { name: "SGPS - SVIT Gate Pass System" });
-    expect(img).toHaveAttribute("src", expect.stringContaining("logo-mark.png"));
+    expect(img).toHaveAttribute("src", expect.stringContaining("SGPS-icon.svg"));
   });
 
   it("sets explicit width and height for every full size", () => {
     const expected = [
-      { size: "sm", height: "48", width: String(Math.round(48 * (2176 / 736))) },
-      { size: "md", height: "64", width: String(Math.round(64 * (2176 / 736))) },
-      { size: "lg", height: "96", width: String(Math.round(96 * (2176 / 736))) },
+      { size: "sm", height: "48", width: String(Math.round(48 * (1600 / 533))) },
+      { size: "md", height: "64", width: String(Math.round(64 * (1600 / 533))) },
+      { size: "lg", height: "96", width: String(Math.round(96 * (1600 / 533))) },
     ];
 
     for (const item of expected) {
@@ -54,12 +54,12 @@ describe("Logo", () => {
     }
   });
 
-  it("wraps the image in a #06030E rounded-xl container when surface is light", () => {
+  it("wraps the image in a #ffffff rounded-xl container when surface is light", () => {
     const { container } = render(<Logo variant="mark" surface="light" className="custom-logo" />);
     const wrapper = container.querySelector(".logo-surface-light");
     expect(wrapper).toBeInTheDocument();
     expect(wrapper).toHaveClass("rounded-xl", "custom-logo");
-    expect(wrapper).toHaveStyle({ backgroundColor: "rgb(6, 3, 14)" });
+    expect(wrapper).toHaveStyle({ backgroundColor: "rgb(255, 255, 255)" });
     expect(wrapper.querySelector("img")).toBeInTheDocument();
   });
 });
