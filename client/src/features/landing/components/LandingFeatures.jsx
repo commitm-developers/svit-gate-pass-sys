@@ -28,7 +28,11 @@ export default function LandingFeatures() {
   const prefersReducedMotion = useReducedMotion();
 
   return (
-    <section id="features" className="lp-section lp-section-surface" aria-labelledby="features-title">
+    <section
+      id="features"
+      className="lp-section lp-section-surface"
+      aria-labelledby="features-title"
+    >
       <div className="lp-container">
         <motion.div
           className="lp-section-head"

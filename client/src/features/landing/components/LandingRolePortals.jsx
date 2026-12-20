@@ -64,11 +64,7 @@ export default function LandingRolePortals() {
   const activeRole = ROLES.find((role) => role.id === activeId) || ROLES[0];
 
   return (
-    <section
-      id="portals"
-      className="lp-section lp-section-surface"
-      aria-labelledby="portals-title"
-    >
+    <section id="portals" className="lp-section lp-section-surface" aria-labelledby="portals-title">
       <div className="lp-container">
         <motion.div
           className="lp-section-head"
