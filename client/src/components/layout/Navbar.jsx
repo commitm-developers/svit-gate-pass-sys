@@ -6,7 +6,7 @@ import Button from "../ui/Button.jsx";
 import Logo from "../ui/Logo.jsx";
 
 /**
- * Slim frosted-glass top bar showing the brand mark, current user name, and sign-out action.
+ * Slim frosted-glass top bar showing the brand logo, current user name, and sign-out action.
  */
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -16,9 +16,8 @@ export default function Navbar() {
     <div className="navbar-wrap">
       <header className="navbar">
         <Link className="brand-link" to={homeRoute}>
-          <Logo variant="mark" size="sm" surface="light" decorative />
+          <Logo variant="full" size="sm" className="navbar-logo" decorative />
           <span className="brand-text">
-            <strong className="brand-title">SGPS</strong>
             <span className="brand-subtitle">SVIT Gate Pass System</span>
           </span>
         </Link>
