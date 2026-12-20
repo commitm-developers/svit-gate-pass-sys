@@ -83,9 +83,7 @@ describe("LandingPage", () => {
 
     renderLanding();
 
-    expect(
-      screen.getByText(/request and manage passes from your phone/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/request and manage passes from your phone/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: /security staff/i }));
     expect(

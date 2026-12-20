@@ -97,12 +97,11 @@ describe("seedDemo (QA-04)", () => {
   });
 
   it("refuses to run in production unless allowProduction is explicitly true", async () => {
-    await expect(
-      seedDemo({ password: "TestDemoPassword123", isProduction: true }),
-    ).rejects.toThrow("Refusing to run demo seed in production environment");
+    await expect(seedDemo({ password: "TestDemoPassword123", isProduction: true })).rejects.toThrow(
+      "Refusing to run demo seed in production environment",
+    );
 
     expect(await User.countDocuments({})).toBe(0);
     expect(await GatePass.countDocuments({})).toBe(0);
   });
 });
-

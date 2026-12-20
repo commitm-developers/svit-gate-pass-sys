@@ -103,11 +103,7 @@ export default function LandingNavbar({ dashboardRoute = null }) {
                   <Link to={ROUTES.LOGIN} className="lp-btn lp-btn-secondary" onClick={closeMenu}>
                     Sign in
                   </Link>
-                  <Link
-                    to={ROUTES.REGISTER}
-                    className="lp-btn lp-btn-primary"
-                    onClick={closeMenu}
-                  >
+                  <Link to={ROUTES.REGISTER} className="lp-btn lp-btn-primary" onClick={closeMenu}>
                     Get started
                   </Link>
                 </>
