@@ -51,13 +51,23 @@ describe("Axios instance", () => {
       expect(dispatchSpy).not.toHaveBeenCalled();
     });
 
-    it("does not dispatch auth:expired on 401 from auth login form", async () => {
-      const err = {
-        config: { url: "/auth/login" },
-        response: { status: 401, data: { error: { code: "UNAUTHORIZED" } } },
-      };
+    it("does not dispatch auth:expired on 401 from auth lifecycle endpoints", async () => {
+      for (const url of [
+        "/auth/login",
+        "/auth/register",
+        "/auth/forgot-password",
+        "/auth/reset-password",
+        "/auth/me",
+        "/auth/logout",
+      ]) {
+        const err = {
+          config: { url },
+          response: { status: 401, data: { error: { code: "UNAUTHORIZED" } } },
+        };
 
-      await expect(rejectedInterceptor(err)).rejects.toBe(err);
+        await expect(rejectedInterceptor(err)).rejects.toBe(err);
+      }
+
       expect(dispatchSpy).not.toHaveBeenCalled();
     });
   });
