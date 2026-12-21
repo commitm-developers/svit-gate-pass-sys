@@ -61,6 +61,16 @@ export async function authenticate(req, _res, next) {
       );
     }
 
+    if (env.enableEmailOtp && !user.isEmailVerified) {
+      return next(
+        new AppError(
+          403,
+          ERROR_CODES.EMAIL_NOT_VERIFIED,
+          "Please verify your email before logging in",
+        ),
+      );
+    }
+
     const tokenVersion = decoded.tokenVersion ?? 0;
     const userTokenVersion = user.tokenVersion ?? 0;
     if (tokenVersion !== userTokenVersion) {

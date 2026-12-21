@@ -3,6 +3,7 @@ import { AlertCircle } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { ROUTES } from "../../../constants/routes.js";
+import { register as registerUser } from "../api.js";
 import { useAuth } from "../hooks/useAuth.js";
 import { isValidEmail } from "../../../utils/validators.js";
 import Button from "../../../components/ui/Button.jsx";
@@ -136,12 +137,30 @@ export default function RegisterForm({ onSigningUpChange } = {}) {
     setIsSubmitting(true);
     onSigningUpChange?.(true);
     try {
-      await signUp({
+      const payload = {
         name: form.name.trim(),
         username: form.username.trim().toLowerCase(),
         email: form.email.trim().toLowerCase(),
         password: form.password,
-      });
+      };
+      if (import.meta.env.VITE_ENABLE_EMAIL_OTP !== "false") {
+        const result = await registerUser(payload);
+        if (result?.requiresEmailVerification) {
+          onSigningUpChange?.(false);
+          navigate(ROUTES.VERIFY_EMAIL, {
+            replace: true,
+            state: { email: result.email || payload.email, fromRegister: true },
+          });
+          return;
+        }
+        onSigningUpChange?.(false);
+        navigate(ROUTES.LOGIN, {
+          replace: true,
+          state: { message: "Account created. Please sign in." },
+        });
+        return;
+      }
+      await signUp(payload);
       navigate(ROUTES.PROFILE, { replace: true });
     } catch (error) {
       onSigningUpChange?.(false);

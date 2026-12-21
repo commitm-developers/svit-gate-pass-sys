@@ -32,6 +32,7 @@ function renderAuthFlow(initialEntries = [ROUTES.REGISTER]) {
         <Routes>
           <Route path={ROUTES.LOGIN} element={<div>login page</div>} />
           <Route path={ROUTES.REGISTER} element={<RegisterPage />} />
+          <Route path={ROUTES.VERIFY_EMAIL} element={<div>verify email page</div>} />
           <Route element={<ProtectedRoute />}>
             <Route element={<RoleRoute allowedRoles={[ROLES.STUDENT]} />}>
               <Route path={ROUTES.STUDENT} element={<div>student dashboard page</div>} />
@@ -49,11 +50,14 @@ describe("Authentication routing & registration flow", () => {
     vi.clearAllMocks();
   });
 
-  it("redirects newly registered student to /student/profile without calling logout or looping to /login", async () => {
+  it("redirects newly registered student to /verify-email instead of opening the dashboard", async () => {
     authApi.me.mockRejectedValue({
       response: { status: 401, data: { error: { message: "Authentication required" } } },
     });
-    authApi.register.mockResolvedValue({ user: REGISTERED_STUDENT });
+    authApi.register.mockResolvedValue({
+      requiresEmailVerification: true,
+      email: REGISTERED_STUDENT.email,
+    });
 
     renderAuthFlow([ROUTES.REGISTER]);
 
@@ -69,10 +73,21 @@ describe("Authentication routing & registration flow", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /create account/i }));
 
-    expect(await screen.findByText("student profile page")).toBeInTheDocument();
-    expect(screen.queryByText("login page")).not.toBeInTheDocument();
+    expect(await screen.findByText("verify email page")).toBeInTheDocument();
+    expect(screen.queryByText("student profile page")).not.toBeInTheDocument();
     expect(screen.queryByText("student dashboard page")).not.toBeInTheDocument();
     expect(authApi.logout).not.toHaveBeenCalled();
+  });
+
+  it("blocks unverified users from accessing protected dashboard routes", async () => {
+    authApi.me.mockResolvedValue({
+      user: { ...REGISTERED_STUDENT, isEmailVerified: false },
+    });
+
+    renderAuthFlow([ROUTES.STUDENT]);
+
+    expect(await screen.findByText("verify email page")).toBeInTheDocument();
+    expect(screen.queryByText("student dashboard page")).not.toBeInTheDocument();
   });
 
   it("preserves authenticated student session on /student/profile after refresh", async () => {

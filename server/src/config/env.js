@@ -87,12 +87,11 @@ const baseSchema = z.object({
       .min(0)
       .default(60 * 60 * 1000),
   ),
-  EMAIL_PROVIDER: z.preprocess(emptyToUndefined, z.enum(["console", "resend"]).default("console")),
-  RESEND_API_KEY: z.string().optional(),
-  EMAIL_FROM: z.preprocess(
-    emptyToUndefined,
-    z.string().trim().min(1).default("SVIT Gate Pass <onboarding@resend.dev>"),
+  EMAIL_PROVIDER: z.preprocess(
+    (value) => (value === "" || value === "resend" ? undefined : value),
+    z.enum(["console", "smtp"]).default("smtp"),
   ),
+  EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().trim().optional()),
   PASSWORD_RESET_TOKEN_TTL_MS: z.preprocess(
     emptyToUndefined,
     z.coerce
@@ -105,6 +104,24 @@ const baseSchema = z.object({
     emptyToUndefined,
     z.enum(["true", "false"]).optional(),
   ),
+  ENABLE_EMAIL_OTP: z.preprocess(emptyToUndefined, z.enum(["true", "false"]).optional()),
+  OTP_EXPIRY_MINUTES: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().positive().default(5),
+  ),
+  OTP_MAX_ATTEMPTS: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().default(5)),
+  OTP_RESEND_COOLDOWN_SECONDS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().positive().default(60),
+  ),
+  OTP_SMTP_HOST: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1).default("smtp.gmail.com"),
+  ),
+  OTP_SMTP_PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().default(465)),
+  OTP_SMTP_USER: z.preprocess(emptyToUndefined, z.string().trim().optional()),
+  OTP_SMTP_PASS: z.preprocess(emptyToUndefined, z.string().optional()),
+  OTP_EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().trim().optional()),
 });
 
 function isAllowedProductionOrigin(origin) {
@@ -210,9 +227,21 @@ export const env = Object.freeze({
   passEarlyCheckinMs: data.PASS_EARLY_CHECKIN_MS,
   email: Object.freeze({
     provider: data.EMAIL_PROVIDER,
-    resendApiKey: data.RESEND_API_KEY || "",
-    from: data.EMAIL_FROM,
+    from: data.EMAIL_FROM || data.OTP_EMAIL_FROM || data.OTP_SMTP_USER || "",
   }),
   passwordResetTokenTtlMs: data.PASSWORD_RESET_TOKEN_TTL_MS,
   requireProfileVerification: data.REQUIRE_PROFILE_VERIFICATION === "true",
+  enableEmailOtp: data.ENABLE_EMAIL_OTP !== "false",
+  emailOtp: Object.freeze({
+    expiryMinutes: data.OTP_EXPIRY_MINUTES,
+    maxAttempts: data.OTP_MAX_ATTEMPTS,
+    resendCooldownSeconds: data.OTP_RESEND_COOLDOWN_SECONDS,
+    smtp: Object.freeze({
+      host: data.OTP_SMTP_HOST,
+      port: data.OTP_SMTP_PORT,
+      user: data.OTP_SMTP_USER || "",
+      pass: data.OTP_SMTP_PASS || "",
+      from: data.OTP_EMAIL_FROM || data.OTP_SMTP_USER || "",
+    }),
+  }),
 });
