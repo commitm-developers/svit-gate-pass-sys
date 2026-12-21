@@ -98,7 +98,7 @@ function extractServerErrors(error) {
   };
 }
 
-export default function RegisterForm() {
+export default function RegisterForm({ onSigningUpChange } = {}) {
   const { signUp } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({
@@ -134,6 +134,7 @@ export default function RegisterForm() {
     setFieldErrors({});
     setServerError("");
     setIsSubmitting(true);
+    onSigningUpChange?.(true);
     try {
       await signUp({
         name: form.name.trim(),
@@ -143,6 +144,7 @@ export default function RegisterForm() {
       });
       navigate(ROUTES.PROFILE, { replace: true });
     } catch (error) {
+      onSigningUpChange?.(false);
       const { message, fieldErrors: serverFieldErrors } = extractServerErrors(error);
       if (Object.keys(serverFieldErrors).length > 0) {
         setFieldErrors(serverFieldErrors);

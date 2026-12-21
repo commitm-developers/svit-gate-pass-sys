@@ -60,6 +60,16 @@ export function clearAuthCookie(res) {
   res.clearCookie(AUTH_COOKIE_NAME, options);
 }
 
+export function issueSession(user) {
+  const tokenVersion = user.tokenVersion ?? 0;
+  const token = jwt.sign({ sub: user.id, role: user.role, tokenVersion }, env.jwtSecret, {
+    algorithm: JWT_ALGORITHM,
+    expiresIn: env.jwtExpiresIn,
+  });
+
+  return { user: user.toJSON(), token };
+}
+
 export async function registerStudent({ username, email, password, name }) {
   const existing = await User.findOne({ $or: [{ email }, { username }] })
     .select("email username")
@@ -87,7 +97,7 @@ export async function registerStudent({ username, email, password, name }) {
     role: ROLES.STUDENT,
   });
 
-  return user.toJSON();
+  return issueSession(user);
 }
 
 export async function loginUser({ identifier, password }) {
@@ -113,13 +123,7 @@ export async function loginUser({ identifier, password }) {
     );
   }
 
-  const tokenVersion = user.tokenVersion ?? 0;
-  const token = jwt.sign({ sub: user.id, role: user.role, tokenVersion }, env.jwtSecret, {
-    algorithm: JWT_ALGORITHM,
-    expiresIn: env.jwtExpiresIn,
-  });
-
-  return { user: user.toJSON(), token };
+  return issueSession(user);
 }
 
 export async function revokeSessionsForToken(token) {

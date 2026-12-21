@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as authApi from "./api.js";
 
 export const AuthContext = createContext(null);
@@ -10,22 +10,24 @@ export const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const authGenerationRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
+    const generation = authGenerationRef.current;
 
     (async () => {
       try {
         const data = await authApi.me();
-        if (!cancelled) {
+        if (!cancelled && authGenerationRef.current === generation) {
           setUser(data?.user ?? null);
         }
       } catch {
-        if (!cancelled) {
+        if (!cancelled && authGenerationRef.current === generation) {
           setUser(null);
         }
       } finally {
-        if (!cancelled) {
+        if (!cancelled && authGenerationRef.current === generation) {
           setIsLoading(false);
         }
       }
@@ -37,7 +39,11 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    const onExpired = () => setUser(null);
+    const onExpired = () => {
+      authGenerationRef.current += 1;
+      setUser(null);
+      setIsLoading(false);
+    };
     window.addEventListener("auth:expired", onExpired);
     return () => window.removeEventListener("auth:expired", onExpired);
   }, []);
@@ -45,7 +51,9 @@ export function AuthProvider({ children }) {
   const applyAuthResponse = useCallback((data) => {
     const nextUser = data?.user;
     if (!nextUser) throw new Error("The server response did not include a user.");
+    authGenerationRef.current += 1;
     setUser(nextUser);
+    setIsLoading(false);
     return nextUser;
   }, []);
 
@@ -60,6 +68,7 @@ export function AuthProvider({ children }) {
   );
 
   const logout = useCallback(async () => {
+    authGenerationRef.current += 1;
     try {
       await authApi.logout();
     } catch {
@@ -67,6 +76,7 @@ export function AuthProvider({ children }) {
       // UI, even if the request itself fails (e.g. already expired).
     } finally {
       setUser(null);
+      setIsLoading(false);
     }
   }, []);
 

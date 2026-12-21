@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from "vitest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 import request from "supertest";
 import app from "../../src/app.js";
 import { connectDatabase, disconnectDatabase } from "../../src/config/database.js";
+import { env } from "../../src/config/env.js";
+import { AUTH_COOKIE_NAME, JWT_ALGORITHM } from "../../src/modules/auth/auth.service.js";
 import { User } from "../../src/modules/auth/user.model.js";
 import { registerRateLimiter } from "../../src/modules/auth/auth.rateLimit.js";
 import { ROLES } from "../../src/constants/roles.js";
@@ -54,6 +57,15 @@ describe("POST /api/v1/auth/register", () => {
     expect(res.body.data.user.id).toBeTypeOf("string");
     expect(res.body.data.user.password).toBeUndefined();
     expect(res.body.data.user.passwordHash).toBeUndefined();
+    expect(res.body.data.user.tokenVersion).toBeUndefined();
+    expect(res.body.data.token).toBeUndefined();
+    expect(res.body.token).toBeUndefined();
+
+    const setCookie = (res.headers["set-cookie"] || []).join("; ");
+    expect(setCookie).toContain(`${AUTH_COOKIE_NAME}=`);
+    expect(setCookie).toMatch(/HttpOnly/i);
+    expect(setCookie).toMatch(/Path=\//i);
+    expect(setCookie).toMatch(/SameSite=Lax/i);
 
     const stored = await User.findById(res.body.data.user.id).select("+passwordHash");
     expect(stored).not.toBeNull();
@@ -69,6 +81,40 @@ describe("POST /api/v1/auth/register", () => {
 
     expect(res.status).toBe(201);
     expect(res.body.data.user.role).toBe(ROLES.STUDENT);
+
+    const rawCookie = (res.headers["set-cookie"] || [])[0] || "";
+    const token = rawCookie.split(";")[0].split("=")[1];
+    const decoded = jwt.verify(token, env.jwtSecret, { algorithms: [JWT_ALGORITHM] });
+    expect(decoded.role).toBe(ROLES.STUDENT);
+  });
+
+  it("establishes an authenticated session immediately after registration", async () => {
+    const agent = request.agent(app);
+
+    const registerRes = await agent.post("/api/v1/auth/register").send(validStudent);
+    expect(registerRes.status).toBe(201);
+
+    const meRes = await agent.get("/api/v1/auth/me");
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.success).toBe(true);
+    expect(meRes.body.data.user).toMatchObject({
+      username: "student_01",
+      email: "student01@svit.edu.in",
+      role: ROLES.STUDENT,
+    });
+
+    const profileRes = await agent.get("/api/v1/profile");
+    expect(profileRes.status).toBe(200);
+    expect(profileRes.body.success).toBe(true);
+
+    const logoutRes = await agent.post("/api/v1/auth/logout");
+    expect(logoutRes.status).toBe(200);
+
+    const meAfterLogout = await agent.get("/api/v1/auth/me");
+    expect(meAfterLogout.status).toBe(401);
+
+    const profileAfterLogout = await agent.get("/api/v1/profile");
+    expect(profileAfterLogout.status).toBe(401);
   });
 
   it("returns 409 when email already exists (case-insensitive)", async () => {
