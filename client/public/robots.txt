@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+
+Disallow: /api/
+
+Sitemap: https://sgps.commitmdevelopers.workers.dev/sitemap.xml
