@@ -7,7 +7,7 @@ import { expect, test } from "@playwright/test";
 const require = createRequire(import.meta.url);
 const jwt = require("../../server/node_modules/jsonwebtoken");
 
-const API_URL = "http://127.0.0.1:4100/api/v1";
+const API_URL = "/api/v1";
 
 const STUDENT = { email: "student@e2e.local", password: "Student123!" };
 const SECURITY = { email: "security@e2e.local", password: "Security123!" };
@@ -22,7 +22,7 @@ function formatLocalDateTime(date) {
 
 async function signIn(page, credentials) {
   await page.goto("/login");
-  await page.getByLabel(/email address/i).fill(credentials.email);
+  await page.getByLabel(/username or email/i).fill(credentials.email);
   await page.getByLabel(/password/i).fill(credentials.password);
   await page.getByRole("button", { name: /sign in/i }).click();
   // Wait for the post-login navigation so a subsequent goto is not
@@ -48,13 +48,13 @@ test.describe.serial("full gate pass flow", () => {
       const page = await studentContext.newPage();
 
       await signIn(page, STUDENT);
-      await expect(page.getByText(/student dashboard/i)).toBeVisible();
+      await expect(page.getByRole("heading", { name: /hi, e2e/i })).toBeVisible();
 
       await page.goto("/student/passes/new");
       await page.getByLabel(/reason for leaving/i).fill("Family visit");
 
-      const outTime = new Date(Date.now() + 60 * 60 * 1000);
-      const inTime = new Date(Date.now() + 3 * 60 * 60 * 1000);
+      const outTime = new Date(Date.now() + 3 * 60 * 60 * 1000);
+      const inTime = new Date(Date.now() + 5 * 60 * 60 * 1000);
       await page.getByLabel(/out time/i).fill(formatLocalDateTime(outTime));
       await page.getByLabel(/in time/i).fill(formatLocalDateTime(inTime));
 

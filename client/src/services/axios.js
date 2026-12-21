@@ -1,7 +1,26 @@
 import axios from "axios";
 
+export const DEFAULT_API_BASE_URL = "/api/v1";
+
+/**
+ * Ensures the browser always uses a relative same-origin API path so stale
+ * absolute VITE_API_URL values cannot bypass the Vite/Cloudflare proxy.
+ */
+export function resolveApiBaseUrl(rawUrl) {
+  if (typeof rawUrl !== "string") {
+    return DEFAULT_API_BASE_URL;
+  }
+
+  const trimmed = rawUrl.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) {
+    return DEFAULT_API_BASE_URL;
+  }
+
+  return trimmed.replace(/\/+$/, "") || DEFAULT_API_BASE_URL;
+}
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "/api/v1",
+  baseURL: resolveApiBaseUrl(import.meta.env.VITE_API_URL),
   withCredentials: true,
   headers: { "Content-Type": "application/json" },
 });

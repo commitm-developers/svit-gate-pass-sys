@@ -26,6 +26,7 @@ await StudentProfile.syncIndexes();
 
 const passwordHash = await bcrypt.hash("Student123!", 10);
 const securityPasswordHash = await bcrypt.hash("Security123!", 10);
+const adminPasswordHash = await bcrypt.hash("Admin123!", 10);
 
 const student = await User.create({
   username: "e2e-student",
@@ -58,6 +59,15 @@ await User.create({
   passwordHash: securityPasswordHash,
   name: "E2E Security",
   role: ROLES.SECURITY,
+  isActive: true,
+});
+
+await User.create({
+  username: "e2e-admin",
+  email: "admin@e2e.local",
+  passwordHash: adminPasswordHash,
+  name: "E2E Admin",
+  role: ROLES.ADMIN,
   isActive: true,
 });
 

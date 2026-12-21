@@ -8,6 +8,7 @@ process.env.JWT_SECRET = "e2e-jwt-secret-for-playwright-only!!";
 process.env.QR_SECRET = "e2e-qr-secret-for-playwright-only!!";
 
 const API_URL = "http://127.0.0.1:4100/api/v1";
+const API_ORIGIN = "http://127.0.0.1:4100";
 const CLIENT_URL = "http://127.0.0.1:5173";
 
 export default defineConfig({
@@ -27,7 +28,14 @@ export default defineConfig({
       use: {
         ...devices["Desktop Chrome"],
         launchOptions: {
-          args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+          ...(process.env.PLAYWRIGHT_EXECUTABLE_PATH
+            ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH }
+            : {}),
+          args: [
+            "--use-fake-device-for-media-stream",
+            "--use-fake-ui-for-media-stream",
+            "--test-third-party-cookie-phaseout",
+          ],
         },
       },
     },
@@ -46,7 +54,10 @@ export default defineConfig({
       url: CLIENT_URL,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
-      env: { VITE_API_URL: API_URL },
+      env: {
+        VITE_API_URL: "/api/v1",
+        API_PROXY_TARGET: API_ORIGIN,
+      },
     },
   ],
 });
