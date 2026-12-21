@@ -14,11 +14,11 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       const errorCode = error.response?.data?.error?.code;
       const requestUrl = error.config?.url || "";
-      const isAuthFormRequest =
-        /\/auth\/(login|register|forgot-password|reset-password)(\?|$)/.test(requestUrl);
+      const isAuthLifecycleRequest =
+        /\/auth\/(login|register|forgot-password|reset-password|me|logout)(\?|$)/.test(requestUrl);
       const isDomainQrError = typeof errorCode === "string" && errorCode.startsWith("QR_");
 
-      if (!isAuthFormRequest && !isDomainQrError) {
+      if (!isAuthLifecycleRequest && !isDomainQrError) {
         window.dispatchEvent(new Event("auth:expired"));
       }
     }
