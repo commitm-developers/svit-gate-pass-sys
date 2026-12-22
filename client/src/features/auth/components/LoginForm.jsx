@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { AlertCircle } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "../hooks/useAuth.js";
 import { ROUTES } from "../../../constants/routes.js";
@@ -35,20 +35,28 @@ function getLoginErrorMessage(error) {
 export default function LoginForm() {
   const { signIn } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [form, setForm] = useState({ identifier: "", password: "" });
   const [errorMessage, setErrorMessage] = useState("");
+  const [showVerifyLink, setShowVerifyLink] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const statusMessage = location.state?.message || "";
 
   async function handleSubmit(event) {
     event.preventDefault();
     setErrorMessage("");
+    setShowVerifyLink(false);
     setIsSubmitting(true);
     try {
       const user = await signIn(form);
       navigate(getHomeRoute(user.role), { replace: true });
     } catch (error) {
       const message = getLoginErrorMessage(error);
+      const isEmailNotVerified =
+        import.meta.env.VITE_ENABLE_EMAIL_OTP !== "false" &&
+        error?.response?.data?.error?.code === "EMAIL_NOT_VERIFIED";
       setErrorMessage(message);
+      setShowVerifyLink(isEmailNotVerified);
       toast.error(message);
     } finally {
       setIsSubmitting(false);
@@ -57,10 +65,33 @@ export default function LoginForm() {
 
   return (
     <form className="form-stack" onSubmit={handleSubmit}>
+      {statusMessage && !errorMessage ? (
+        <div className="status-banner success-banner" role="status">
+          <CheckCircle2 size={18} aria-hidden="true" />
+          <span>{statusMessage}</span>
+        </div>
+      ) : null}
       {errorMessage ? (
         <div className="error-state error-banner" role="alert">
           <AlertCircle size={18} aria-hidden="true" />
-          <span>{errorMessage}</span>
+          <span>
+            {errorMessage}
+            {showVerifyLink ? (
+              <>
+                {" "}
+                <Link
+                  to={ROUTES.VERIFY_EMAIL}
+                  state={
+                    form.identifier.includes("@")
+                      ? { email: form.identifier.trim().toLowerCase() }
+                      : undefined
+                  }
+                >
+                  Verify your email
+                </Link>
+              </>
+            ) : null}
+          </span>
         </div>
       ) : null}
       <Input

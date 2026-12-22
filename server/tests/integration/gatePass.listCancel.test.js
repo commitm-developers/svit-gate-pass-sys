@@ -47,6 +47,7 @@ describe("Gate pass list / detail / cancel APIs", () => {
       name: "Test User",
       role: ROLES.STUDENT,
       isActive: true,
+      isEmailVerified: true,
       ...overrides,
     });
 

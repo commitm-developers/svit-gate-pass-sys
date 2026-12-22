@@ -13,6 +13,7 @@ const LoginPage = lazy(() => import("../pages/public/LoginPage.jsx"));
 const RegisterPage = lazy(() => import("../pages/public/RegisterPage.jsx"));
 const ForgotPasswordPage = lazy(() => import("../pages/public/ForgotPasswordPage.jsx"));
 const ResetPasswordPage = lazy(() => import("../pages/public/ResetPasswordPage.jsx"));
+const VerifyEmailPage = lazy(() => import("../features/email-otp/pages/VerifyEmailPage.jsx"));
 const NotFoundPage = lazy(() => import("../pages/public/NotFoundPage.jsx"));
 const StudentDashboardPage = lazy(() => import("../pages/student/StudentDashboardPage.jsx"));
 const ProfilePage = lazy(() => import("../pages/student/ProfilePage.jsx"));
@@ -49,6 +50,9 @@ export const router = createBrowserRouter([
       { path: ROUTES.REGISTER, element: withSuspense(<RegisterPage />) },
       { path: ROUTES.FORGOT_PASSWORD, element: withSuspense(<ForgotPasswordPage />) },
       { path: ROUTES.RESET_PASSWORD, element: withSuspense(<ResetPasswordPage />) },
+      ...(import.meta.env.VITE_ENABLE_EMAIL_OTP !== "false"
+        ? [{ path: ROUTES.VERIFY_EMAIL, element: withSuspense(<VerifyEmailPage />) }]
+        : []),
     ],
   },
   {

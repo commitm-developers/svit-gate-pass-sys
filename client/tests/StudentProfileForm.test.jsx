@@ -53,9 +53,7 @@ const INCOMPLETE_PROFILE = {
     "phone",
     "parentPhone",
     "permanentAddress",
-    "enrollmentNumber",
     "department",
-    "hostelBlock",
     "roomNumber",
     "parentName",
     "year",
@@ -108,7 +106,7 @@ describe("profileValidation utilities", () => {
     expect(getProfileCompletion(null)).toEqual({
       percentage: 0,
       completedCount: 0,
-      totalCount: 12,
+      totalCount: 10,
       isComplete: false,
       missingFields: expect.any(Array),
     });
@@ -116,20 +114,13 @@ describe("profileValidation utilities", () => {
     expect(
       getProfileCompletion({
         isComplete: false,
-        missingFields: [
-          "livePhoto",
-          "hostelCertificate",
-          "phone",
-          "year",
-          "department",
-          "roomNumber",
-        ],
+        missingFields: ["livePhoto", "hostelCertificate", "phone", "year", "department"],
       }).percentage,
     ).toBe(50);
 
     expect(getProfileCompletion(COMPLETE_PROFILE)).toMatchObject({
       percentage: 100,
-      completedCount: 12,
+      completedCount: 10,
       isComplete: true,
     });
   });
@@ -138,15 +129,15 @@ describe("profileValidation utilities", () => {
     expect(
       validateProfileStep("personal", {
         fullName: "A",
-        enrollmentNumber: "x",
-        department: "C",
+        department: "InvalidDept",
         year: "9",
+        roomNumber: "",
       }),
     ).toEqual({
       fullName: expect.any(String),
-      enrollmentNumber: expect.any(String),
       department: expect.any(String),
       year: expect.any(String),
+      roomNumber: expect.any(String),
     });
 
     expect(
@@ -154,23 +145,37 @@ describe("profileValidation utilities", () => {
         phone: "9876543210",
         parentName: "Ramesh Rao",
         parentPhone: "9876543210",
+        permanentAddress: "12 MG Road, Nashik",
       }),
     ).toEqual({
       parentPhone: "Parent phone must be different from student phone.",
     });
 
+    for (const invalidPhone of ["123456789", "12345678901", "+919876543210", "98765abcde"]) {
+      expect(
+        validateProfileStep("contact", {
+          phone: invalidPhone,
+          parentName: "Ramesh Rao",
+          parentPhone: "9876543211",
+          permanentAddress: "12 MG Road, Nashik",
+        }),
+      ).toEqual({
+        phone: "Phone number must be exactly 10 digits.",
+      });
+    }
+
     expect(
       buildStepPayload("personal", {
         fullName: " Asha Rao ",
-        enrollmentNumber: " svit2024cs001 ",
-        department: " Computer Engineering ",
+        department: "Engineering",
         year: "3",
+        roomNumber: " 204 ",
       }),
     ).toEqual({
       fullName: "Asha Rao",
-      enrollmentNumber: "SVIT2024CS001",
-      department: "Computer Engineering",
+      department: "Engineering",
       year: 3,
+      roomNumber: "204",
     });
   });
 
@@ -215,42 +220,51 @@ describe("StudentProfileForm", () => {
     expect(await screen.findByLabelText(/full name/i)).toHaveValue("Asha Rao");
   });
 
-  it("renders all 4 steps, read-only username/email, and completion percentage", async () => {
+  it("renders all 3 steps, department dropdown, read-only username/email, and completion percentage", async () => {
     profileApi.getProfile.mockResolvedValue({ profile: INCOMPLETE_PROFILE });
     renderForm();
 
     await screen.findByLabelText(/full name/i);
 
     expect(screen.getByRole("button", { name: /1.*personal/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /2.*contact & parent/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /3.*address/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /4.*documents/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /2.*contact & address/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /3.*documents/i })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/enrollment number/i)).not.toBeInTheDocument();
+
+    const deptSelect = screen.getByLabelText(/department/i);
+    expect(deptSelect.tagName).toBe("SELECT");
+    expect(screen.getByRole("option", { name: "Engineering" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Nursing" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Agriculture" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Pharmacy" })).toBeInTheDocument();
 
     const progress = screen.getByRole("progressbar", { name: /profile completion percentage/i });
-    expect(progress).toHaveAttribute("aria-valuenow", "8");
+    expect(progress).toHaveAttribute("aria-valuenow", "10");
 
     const usernameInput = screen.getByLabelText(/username/i);
     expect(usernameInput).toHaveValue("asha.rao");
     expect(usernameInput).toBeDisabled();
 
-    fireEvent.click(screen.getByRole("button", { name: /2.*contact & parent/i }));
+    expect(screen.getByLabelText(/room number/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /2.*contact & address/i }));
     const emailInput = screen.getByLabelText(/email/i);
     expect(emailInput).toHaveValue("asha@svit.edu");
     expect(emailInput).toBeDisabled();
+    expect(screen.getByLabelText(/permanent address/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/room number/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/hostel block/i)).not.toBeInTheDocument();
   });
 
   it("saves step edits, updates completion, and reloads saved values", async () => {
     const afterStep1 = {
       ...INCOMPLETE_PROFILE,
-      enrollmentNumber: "SVIT2024CS001",
-      department: "Computer Engineering",
+      department: "Engineering",
       year: 3,
+      roomNumber: "204",
       missingFields: [
         "phone",
         "parentPhone",
         "permanentAddress",
-        "hostelBlock",
-        "roomNumber",
         "parentName",
         "livePhoto",
         "hostelCertificate",
@@ -263,14 +277,14 @@ describe("StudentProfileForm", () => {
     const { unmount } = renderForm();
     await screen.findByLabelText(/full name/i);
 
-    fireEvent.change(screen.getByLabelText(/enrollment number/i), {
-      target: { value: "svit2024cs001" },
-    });
     fireEvent.change(screen.getByLabelText(/department/i), {
-      target: { value: "Computer Engineering" },
+      target: { value: "Engineering" },
     });
     fireEvent.change(screen.getByLabelText(/year/i), {
       target: { value: "3" },
+    });
+    fireEvent.change(screen.getByLabelText(/room number/i), {
+      target: { value: "204" },
     });
 
     fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
@@ -278,24 +292,24 @@ describe("StudentProfileForm", () => {
     await waitFor(() => {
       expect(profileApi.updateProfile).toHaveBeenCalledWith({
         fullName: "Asha Rao",
-        enrollmentNumber: "SVIT2024CS001",
-        department: "Computer Engineering",
+        department: "Engineering",
         year: 3,
+        roomNumber: "204",
       });
     });
 
-    // Advances to step 2 (Contact & parent) and updates progress to 33%
+    // Advances to step 2 (Contact & address) and updates progress to 40%
     expect(await screen.findByLabelText(/parent name/i)).toBeInTheDocument();
-    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "33");
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
 
     // Simulate page reload: remount with updated server profile
     unmount();
     profileApi.getProfile.mockResolvedValueOnce({ profile: afterStep1 });
     renderForm();
 
-    expect(await screen.findByLabelText(/enrollment number/i)).toHaveValue("SVIT2024CS001");
-    expect(screen.getByLabelText(/department/i)).toHaveValue("Computer Engineering");
+    expect(await screen.findByLabelText(/department/i)).toHaveValue("Engineering");
     expect(screen.getByLabelText(/year/i)).toHaveValue(3);
+    expect(screen.getByLabelText(/room number/i)).toHaveValue("204");
   });
 
   it("shows inline field errors on validation failure and server error code", async () => {
@@ -306,7 +320,7 @@ describe("StudentProfileForm", () => {
           error: {
             code: "CONFLICT",
             message: "Duplicate",
-            details: [{ path: "enrollmentNumber", message: "Enrollment number already exists" }],
+            details: [{ path: "department", message: "Invalid department" }],
           },
         },
       },
@@ -315,23 +329,23 @@ describe("StudentProfileForm", () => {
     renderForm();
     await screen.findByLabelText(/full name/i);
 
-    fireEvent.change(screen.getByLabelText(/enrollment number/i), {
-      target: { value: "SVIT2024CS001" },
-    });
     fireEvent.change(screen.getByLabelText(/department/i), {
-      target: { value: "Computer Engineering" },
+      target: { value: "Engineering" },
     });
     fireEvent.change(screen.getByLabelText(/year/i), {
       target: { value: "3" },
+    });
+    fireEvent.change(screen.getByLabelText(/room number/i), {
+      target: { value: "204" },
     });
 
     fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/already linked/i);
-    expect(screen.getByText(/enrollment number already exists/i)).toBeInTheDocument();
+    expect(screen.getByText(/invalid department/i)).toBeInTheDocument();
   });
 
-  it("uploads hostel certificate on step 4 and shows 100% completion banner", async () => {
+  it("uploads hostel certificate on step 3 and shows 100% completion banner", async () => {
     const almostComplete = {
       ...COMPLETE_PROFILE,
       hostelCertificate: { url: "", publicId: "", mimeType: "", uploadedAt: null },
@@ -345,11 +359,16 @@ describe("StudentProfileForm", () => {
     renderForm();
     await screen.findByLabelText(/full name/i);
 
-    fireEvent.click(screen.getByRole("button", { name: /4.*documents/i }));
+    fireEvent.click(screen.getByRole("button", { name: /3.*documents/i }));
 
     const fileInput = await screen.findByLabelText(/hostel certificate/i);
     const pdfFile = new File(["%PDF-1.4"], "hostel.pdf", { type: "application/pdf" });
     fireEvent.change(fileInput, { target: { files: [pdfFile] } });
+
+    // Not uploaded until the user clicks Save & continue.
+    expect(profileApi.uploadHostelCertificate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
 
     await waitFor(() => {
       expect(profileApi.uploadHostelCertificate).toHaveBeenCalledWith(
@@ -363,5 +382,33 @@ describe("StudentProfileForm", () => {
       "href",
       "/student/passes/new",
     );
+  });
+
+  it("clears old live photo on retake and requires a photo before saving documents", async () => {
+    Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }),
+      },
+      configurable: true,
+    });
+    HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue();
+
+    profileApi.getProfile.mockResolvedValue({ profile: COMPLETE_PROFILE });
+    renderForm();
+    await screen.findByLabelText(/full name/i);
+
+    fireEvent.click(screen.getByRole("button", { name: /3.*documents/i }));
+    expect(await screen.findByAltText(/saved student photo/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /retake live photo/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByAltText(/saved student photo/i)).not.toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+    expect(await screen.findByText(/please capture a live photo before saving/i)).toBeInTheDocument();
+    expect(profileApi.uploadLivePhoto).not.toHaveBeenCalled();
   });
 });

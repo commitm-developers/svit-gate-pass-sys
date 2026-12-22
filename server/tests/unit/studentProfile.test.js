@@ -35,9 +35,7 @@ describe("computeProfileCompletion", () => {
         "phone",
         "parentPhone",
         "permanentAddress",
-        "enrollmentNumber",
         "department",
-        "hostelBlock",
         "roomNumber",
         "parentName",
         "year",
@@ -99,8 +97,11 @@ describe("updateProfileSchema", () => {
   });
 
   it("rejects invalid phone numbers and identical phone/parentPhone", () => {
-    const badPhone = updateProfileSchema.safeParse({ phone: "12345" });
-    expect(badPhone.success).toBe(false);
+    for (const invalid of ["12345", "123456789", "12345678901", "+919876543210", "98765abcde"]) {
+      expect(updateProfileSchema.safeParse({ phone: invalid }).success).toBe(false);
+    }
+
+    expect(updateProfileSchema.safeParse({ phone: "9876543210" }).success).toBe(true);
 
     const samePhones = updateProfileSchema.safeParse({
       phone: "9876543210",

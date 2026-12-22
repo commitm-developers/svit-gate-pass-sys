@@ -13,9 +13,7 @@ const REQUIRED_TEXT_FIELDS = [
   "phone",
   "parentPhone",
   "permanentAddress",
-  "enrollmentNumber",
   "department",
-  "hostelBlock",
   "roomNumber",
   "parentName",
 ];
@@ -121,6 +119,7 @@ function formatProfileResponse(profileDoc, user) {
 
   return {
     ...base,
+    phone: base.phone ?? "",
     enrollmentNumber: base.enrollmentNumber ?? null,
     username: user.username,
     email: user.email,
@@ -153,6 +152,21 @@ export async function upsertOwnProfile(user, payload) {
     ]);
   }
 
+  if (payload.phone !== undefined) {
+    const duplicate = await StudentProfile.findOne({
+      user: { $ne: user.id },
+      phone: payload.phone,
+    })
+      .select("_id")
+      .lean();
+
+    if (duplicate) {
+      throw new AppError(409, ERROR_CODES.DUPLICATE_VALUE, "Phone number is already registered", [
+        { path: "phone", message: "Phone number is already registered" },
+      ]);
+    }
+  }
+
   const editableFields = [
     "fullName",
     "phone",
@@ -175,7 +189,16 @@ export async function upsertOwnProfile(user, payload) {
   const { isComplete } = computeProfileCompletion(profile);
   profile.isComplete = isComplete;
 
-  await profile.save();
+  try {
+    await profile.save();
+  } catch (error) {
+    if (error?.code === 11000 && error?.keyPattern?.phone) {
+      throw new AppError(409, ERROR_CODES.DUPLICATE_VALUE, "Phone number is already registered", [
+        { path: "phone", message: "Phone number is already registered" },
+      ]);
+    }
+    throw error;
+  }
 
   return formatProfileResponse(profile, user);
 }
@@ -206,6 +229,8 @@ export async function updateLivePhoto(user, file) {
   });
 
   const profile = await getOrCreateProfile(user);
+  const previousKey = profile.livePhoto?.publicId || "";
+
   profile.livePhoto = {
     url: uploaded.url,
     publicId: uploaded.key,
@@ -214,6 +239,10 @@ export async function updateLivePhoto(user, file) {
   };
   resetVerificationIfEnabled(profile);
   await profile.save();
+
+  if (previousKey && previousKey !== uploaded.key) {
+    await deletePrivateFile(previousKey, { resourceType: "image" }).catch(() => {});
+  }
 
   return formatProfileResponse(profile, user);
 }

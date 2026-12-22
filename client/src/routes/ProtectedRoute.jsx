@@ -6,5 +6,9 @@ import { ROUTES } from "../constants/routes.js";
 export default function ProtectedRoute() {
   const { user, isLoading } = useAuth();
   if (isLoading) return <Loader label="Loading your account..." />;
-  return user ? <Outlet /> : <Navigate to={ROUTES.LOGIN} replace />;
+  if (!user) return <Navigate to={ROUTES.LOGIN} replace />;
+  if (import.meta.env.VITE_ENABLE_EMAIL_OTP !== "false" && user.isEmailVerified === false) {
+    return <Navigate to={ROUTES.VERIFY_EMAIL} replace state={{ email: user.email }} />;
+  }
+  return <Outlet />;
 }
