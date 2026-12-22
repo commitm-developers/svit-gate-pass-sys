@@ -22,6 +22,7 @@ import {
 } from "../utils/profileValidation.js";
 import CameraCapture from "./CameraCapture.jsx";
 import CertificateUpload from "./CertificateUpload.jsx";
+import FeeReceiptVerification from "./FeeReceiptVerification.jsx";
 import ProfileSteps from "./ProfileSteps.jsx";
 
 function toFormValues(profile, fallbackName = "") {
@@ -338,6 +339,7 @@ export default function StudentProfileForm() {
               uploadProgress={certificateProgress}
               error={certificateError}
             />
+            <FeeReceiptVerification />
           </div>
 
           {completion.isComplete ? (

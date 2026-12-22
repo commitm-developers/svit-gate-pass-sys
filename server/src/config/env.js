@@ -15,6 +15,7 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32, "must be at least 32 characters"),
   JWT_EXPIRES_IN: z.string().default("1d"),
   QR_SECRET: z.string().min(32, "must be at least 32 characters"),
+  AI_SERVICE_URL: z.string().url().default("http://127.0.0.1:8000"),
   CLIENT_URL: z.string().default("http://localhost:5173"),
   LOG_LEVEL: z.preprocess(
     emptyToUndefined,
@@ -125,6 +126,7 @@ export const env = Object.freeze({
   jwtSecret: data.JWT_SECRET,
   jwtExpiresIn: data.JWT_EXPIRES_IN,
   qrSecret: data.QR_SECRET,
+  aiServiceUrl: data.AI_SERVICE_URL,
   corsOrigins: data.CLIENT_URL.split(",")
     .map((origin) => origin.trim())
     .filter(Boolean),

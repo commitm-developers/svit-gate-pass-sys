@@ -3,6 +3,7 @@ import {
   updateHostelCertificate,
   updateLivePhoto,
   upsertOwnProfile,
+  verifyFeeReceipt,
 } from "./student.service.js";
 
 export async function getProfile(req, res) {
@@ -34,5 +35,14 @@ export async function uploadHostelCertificate(req, res) {
   res.status(200).json({
     success: true,
     data: { profile },
+  });
+}
+
+export async function verifyFeeReceiptUpload(req, res) {
+  const result = await verifyFeeReceipt(req.user, req.file);
+
+  res.status(200).json({
+    success: true,
+    data: { verification: result },
   });
 }
