@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import Button from "../../../components/ui/Button.jsx";
 import Input from "../../../components/ui/Input.jsx";
-import Loader from "../../../components/ui/Loader.jsx";
+import Skeleton from "../../../components/ui/Skeleton.jsx";
 import { ROUTES } from "../../../constants/routes.js";
 import { useAuth } from "../../auth/hooks/useAuth.js";
 import {
@@ -68,8 +68,13 @@ export default function StudentProfileForm() {
 
   if (isLoading) {
     return (
-      <section className="card profile-panel">
-        <Loader label="Loading your profile..." />
+      <section className="glass profile-panel" role="status">
+        <span className="sr-only">Loading your profile...</span>
+        <div className="stack">
+          <Skeleton width="55%" height="22px" />
+          <Skeleton height="10px" />
+          <Skeleton variant="card" height="220px" />
+        </div>
       </section>
     );
   }
@@ -166,7 +171,7 @@ export default function StudentProfileForm() {
   }
 
   return (
-    <section className="card profile-panel">
+    <section className="glass profile-panel">
       <ProfileSteps
         currentStep={currentStep}
         onStepChange={goToStep}

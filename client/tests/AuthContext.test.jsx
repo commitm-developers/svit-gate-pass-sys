@@ -14,7 +14,7 @@ vi.mock("../src/features/auth/api.js", () => ({
 const SESSION_USER = { id: "user-1", email: "student@svit.edu.in", role: "student" };
 
 function Probe() {
-  const { user, isLoading, signIn, logout } = useAuth();
+  const { user, isLoading, signIn, signUp, logout } = useAuth();
 
   return (
     <div>
@@ -25,6 +25,19 @@ function Probe() {
         onClick={() => signIn({ email: "student@svit.edu.in", password: "Password123" })}
       >
         sign in
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          signUp({
+            name: "Aarav Patel",
+            username: "aarav_01",
+            email: "student@svit.edu.in",
+            password: "Password123",
+          })
+        }
+      >
+        sign up
       </button>
       <button type="button" onClick={logout}>
         sign out
@@ -122,5 +135,56 @@ describe("AuthProvider session handling", () => {
     });
 
     expect(screen.getByText("anonymous")).toBeInTheDocument();
+  });
+
+  it("sign-up sets the user from the register response without storing tokens", async () => {
+    authApi.me.mockRejectedValue(new Error("no session"));
+    authApi.register.mockResolvedValue({ user: SESSION_USER });
+
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    );
+    await screen.findByText("anonymous");
+
+    fireEvent.click(screen.getByRole("button", { name: /sign up/i }));
+
+    expect(await screen.findByText(SESSION_USER.email)).toBeInTheDocument();
+    expect(authApi.register).toHaveBeenCalledWith({
+      name: "Aarav Patel",
+      username: "aarav_01",
+      email: "student@svit.edu.in",
+      password: "Password123",
+    });
+    expect(localStorage.getItem("svit.accessToken")).toBeNull();
+    expect(localStorage.getItem("svit.user")).toBeNull();
+  });
+
+  it("does not let a stale initial /auth/me rejection clear a newly registered session", async () => {
+    let rejectMe;
+    authApi.me.mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectMe = reject;
+        }),
+    );
+    authApi.register.mockResolvedValue({ user: SESSION_USER });
+
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /sign up/i }));
+    expect(await screen.findByText(SESSION_USER.email)).toBeInTheDocument();
+
+    await act(async () => {
+      rejectMe(new Error("401 unauthorized"));
+    });
+
+    expect(screen.getByText(SESSION_USER.email)).toBeInTheDocument();
+    expect(screen.queryByText("loading session")).not.toBeInTheDocument();
   });
 });

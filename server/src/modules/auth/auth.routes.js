@@ -13,6 +13,7 @@ import {
   forgotPasswordRateLimiter,
   loginRateLimiter,
   registerRateLimiter,
+  resetPasswordRateLimiter,
 } from "./auth.rateLimit.js";
 import {
   forgotPasswordSchema,
@@ -31,7 +32,12 @@ router.post(
   validate(forgotPasswordSchema),
   forgotPassword,
 );
-router.post("/reset-password", validate(resetPasswordSchema), resetPassword);
+router.post(
+  "/reset-password",
+  resetPasswordRateLimiter,
+  validate(resetPasswordSchema),
+  resetPassword,
+);
 router.get("/me", authenticate, getMe);
 // Logout only clears the caller's own cookie, so it stays idempotent
 // even when the session token has already expired.

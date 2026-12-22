@@ -1,14 +1,14 @@
 import { lazy, Suspense } from "react";
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter } from "react-router-dom";
 import ProtectedRoute from "../routes/ProtectedRoute.jsx";
 import RoleRoute from "../routes/RoleRoute.jsx";
 import AppLayout from "../components/layout/AppLayout.jsx";
 import PublicLayout from "../components/layout/PublicLayout.jsx";
-import Loader from "../components/ui/Loader.jsx";
+import Skeleton from "../components/ui/Skeleton.jsx";
 import { ROLES } from "../constants/roles.js";
 import { ROUTES } from "../constants/routes.js";
-import { useAuth } from "../features/auth/hooks/useAuth.js";
 
+const LandingPage = lazy(() => import("../pages/public/LandingPage.jsx"));
 const LoginPage = lazy(() => import("../pages/public/LoginPage.jsx"));
 const RegisterPage = lazy(() => import("../pages/public/RegisterPage.jsx"));
 const ForgotPasswordPage = lazy(() => import("../pages/public/ForgotPasswordPage.jsx"));
@@ -26,18 +26,22 @@ const AdminProfilePage = lazy(() => import("../pages/admin/AdminProfilePage.jsx"
 const StudentsPage = lazy(() => import("../pages/admin/StudentsPage.jsx"));
 const SecurityStaffPage = lazy(() => import("../pages/admin/SecurityStaffPage.jsx"));
 
-function withSuspense(element) {
-  return <Suspense fallback={<Loader label="Loading page..." />}>{element}</Suspense>;
+function PageFallback() {
+  return (
+    <div className="stack" role="status" aria-label="Loading page">
+      <Skeleton width="40%" height="28px" />
+      <Skeleton variant="card" height="140px" />
+      <Skeleton variant="card" height="200px" />
+    </div>
+  );
 }
 
-function HomeRedirect() {
-  const { user } = useAuth();
-  if (user?.role === ROLES.ADMIN) return <Navigate to={ROUTES.ADMIN} replace />;
-  if (user?.role === ROLES.SECURITY) return <Navigate to={ROUTES.SECURITY} replace />;
-  return <Navigate to={ROUTES.STUDENT} replace />;
+function withSuspense(element) {
+  return <Suspense fallback={<PageFallback />}>{element}</Suspense>;
 }
 
 export const router = createBrowserRouter([
+  { path: ROUTES.HOME, element: withSuspense(<LandingPage />) },
   {
     element: <PublicLayout />,
     children: [
@@ -53,7 +57,6 @@ export const router = createBrowserRouter([
       {
         element: <AppLayout />,
         children: [
-          { path: "/", element: <HomeRedirect /> },
           {
             element: <RoleRoute allowedRoles={[ROLES.STUDENT]} />,
             children: [

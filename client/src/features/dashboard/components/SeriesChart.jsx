@@ -4,31 +4,34 @@ export default function SeriesChart({ series = [], ariaLabel, formatLabel }) {
   }
 
   const maxCount = Math.max(...series.map((point) => point.count || 0), 1);
+  const isDense = series.length > 10;
 
   return (
     <div className="series-chart" role="img" aria-label={ariaLabel}>
-      <div className="series-bars">
+      <div
+        className={`series-track${isDense ? " series-track-dense" : ""}`}
+        style={{ "--series-len": series.length }}
+      >
         {series.map((point) => {
           const count = point.count || 0;
           const heightPercent = count > 0 ? Math.max((count / maxCount) * 100, 8) : 0;
+          const label = formatLabel ? formatLabel(point.date) : point.date;
           return (
-            <div key={point.date} className="series-col" title={`${point.date}: ${count}`}>
-              <span className="series-count">{count > 0 ? count : ""}</span>
-              <div
-                className="series-bar"
-                style={{ height: `${heightPercent}%` }}
-                data-count={count}
-              />
+            <div key={point.date} className="series-item" title={`${point.date}: ${count}`}>
+              <div className="series-bar-slot">
+                <span className="series-count">{count > 0 ? count : ""}</span>
+                <div
+                  className="series-bar"
+                  style={{ height: `${heightPercent}%` }}
+                  data-count={count}
+                />
+              </div>
+              <span className="series-label" aria-hidden="true">
+                {label}
+              </span>
             </div>
           );
         })}
-      </div>
-      <div className="series-labels" aria-hidden="true">
-        {series.map((point) => (
-          <span key={point.date} className="series-label">
-            {formatLabel ? formatLabel(point.date) : point.date}
-          </span>
-        ))}
       </div>
     </div>
   );

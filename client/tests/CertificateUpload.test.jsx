@@ -67,6 +67,7 @@ describe("CertificateUpload", () => {
       "href",
       "https://example.com/cert.pdf",
     );
+    expect(screen.getByRole("button", { name: /update certificate/i })).toBeInTheDocument();
   });
 
   it("shows an error for unsupported file types without calling onChange", () => {

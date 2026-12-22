@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AlertCircle } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "../hooks/useAuth.js";
@@ -57,8 +58,9 @@ export default function LoginForm() {
   return (
     <form className="form-stack" onSubmit={handleSubmit}>
       {errorMessage ? (
-        <div className="error-state" role="alert">
-          {errorMessage}
+        <div className="error-state error-banner" role="alert">
+          <AlertCircle size={18} aria-hidden="true" />
+          <span>{errorMessage}</span>
         </div>
       ) : null}
       <Input

@@ -1,14 +1,23 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import api from "../src/services/axios.js";
+import api, { DEFAULT_API_BASE_URL, resolveApiBaseUrl } from "../src/services/axios.js";
 
 describe("Axios instance", () => {
   it("enables withCredentials to send cookies with requests", () => {
     expect(api.defaults.withCredentials).toBe(true);
   });
 
-  it("sets the base URL from env or falls back to /api/v1", () => {
-    const expectedBaseUrl = import.meta.env.VITE_API_URL || "/api/v1";
-    expect(api.defaults.baseURL).toBe(expectedBaseUrl);
+  it("always uses a relative same-origin base URL", () => {
+    expect(api.defaults.baseURL).toBe(DEFAULT_API_BASE_URL);
+  });
+
+  it("rejects absolute or protocol-relative VITE_API_URL values", () => {
+    expect(resolveApiBaseUrl("https://sgps.onrender.com/api/v1")).toBe("/api/v1");
+    expect(resolveApiBaseUrl("http://localhost:5000/api/v1")).toBe("/api/v1");
+    expect(resolveApiBaseUrl("//sgps.onrender.com/api/v1")).toBe("/api/v1");
+    expect(resolveApiBaseUrl("")).toBe("/api/v1");
+    expect(resolveApiBaseUrl(undefined)).toBe("/api/v1");
+    expect(resolveApiBaseUrl("/api/v1/")).toBe("/api/v1");
+    expect(resolveApiBaseUrl("/api/v2")).toBe("/api/v2");
   });
 
   it("sets application/json content-type header", () => {
@@ -51,13 +60,23 @@ describe("Axios instance", () => {
       expect(dispatchSpy).not.toHaveBeenCalled();
     });
 
-    it("does not dispatch auth:expired on 401 from auth login form", async () => {
-      const err = {
-        config: { url: "/auth/login" },
-        response: { status: 401, data: { error: { code: "UNAUTHORIZED" } } },
-      };
+    it("does not dispatch auth:expired on 401 from auth lifecycle endpoints", async () => {
+      for (const url of [
+        "/auth/login",
+        "/auth/register",
+        "/auth/forgot-password",
+        "/auth/reset-password",
+        "/auth/me",
+        "/auth/logout",
+      ]) {
+        const err = {
+          config: { url },
+          response: { status: 401, data: { error: { code: "UNAUTHORIZED" } } },
+        };
 
-      await expect(rejectedInterceptor(err)).rejects.toBe(err);
+        await expect(rejectedInterceptor(err)).rejects.toBe(err);
+      }
+
       expect(dispatchSpy).not.toHaveBeenCalled();
     });
   });

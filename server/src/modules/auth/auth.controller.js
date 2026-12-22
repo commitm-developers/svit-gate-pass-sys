@@ -11,7 +11,9 @@ import {
 import { parseCookies } from "../../middleware/auth.middleware.js";
 
 export async function register(req, res) {
-  const user = await registerStudent(req.body);
+  const { user, token } = await registerStudent(req.body);
+
+  res.cookie(AUTH_COOKIE_NAME, token, getAuthCookieOptions());
   res.status(201).json({
     success: true,
     data: { user },
@@ -55,6 +57,7 @@ export async function forgotPassword(req, res) {
 
 export async function resetPassword(req, res) {
   const data = await resetUserPassword(req.body);
+  clearAuthCookie(res);
   res.status(200).json({
     success: true,
     data,

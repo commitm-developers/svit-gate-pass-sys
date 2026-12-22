@@ -1,7 +1,6 @@
-import logoFull from "../../assets/brand/logo-full.png";
-import logoMark from "../../assets/brand/logo-mark.png";
+import { sgpsIcon, sgpsLogo } from "../../assets/index.js";
 
-const FULL_ASPECT_RATIO = 2176 / 736;
+const FULL_ASPECT_RATIO = 1600 / 533;
 
 const HEIGHTS = {
   full: {
@@ -37,7 +36,7 @@ export default function Logo({
   const variantHeights = HEIGHTS[safeVariant];
   const height = variantHeights[size] ?? variantHeights.md;
   const width = safeVariant === "full" ? Math.round(height * FULL_ASPECT_RATIO) : height;
-  const src = safeVariant === "mark" ? logoMark : logoFull;
+  const src = safeVariant === "mark" ? sgpsIcon : sgpsLogo;
   const alt = decorative ? "" : "SGPS - SVIT Gate Pass System";
 
   const image = (
@@ -55,7 +54,7 @@ export default function Logo({
     return (
       <span
         className={`logo-surface-light inline-flex items-center justify-center rounded-xl p-2 ${className}`.trim()}
-        style={{ backgroundColor: "#06030E" }}
+        style={{ backgroundColor: "#ffffff" }}
       >
         {image}
       </span>

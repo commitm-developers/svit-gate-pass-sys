@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ForgotPasswordForm from "../src/features/auth/components/ForgotPasswordForm.jsx";
 import ResetPasswordForm from "../src/features/auth/components/ResetPasswordForm.jsx";
+import ResetPasswordPage from "../src/pages/public/ResetPasswordPage.jsx";
+import { AuthContext } from "../src/features/auth/AuthContext.jsx";
 import * as authApi from "../src/features/auth/api.js";
 
 vi.mock("../src/features/auth/api.js", () => ({
@@ -139,5 +141,52 @@ describe("ResetPasswordForm", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Invalid or expired password reset token");
     expect(toast.error).toHaveBeenCalledWith("Invalid or expired password reset token");
+  });
+
+  it("renders ResetPasswordPage even when a security user is logged in and logs out on reset", async () => {
+    authApi.resetPassword.mockResolvedValue({
+      message: "Password has been reset successfully.",
+    });
+    const logout = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <AuthContext.Provider
+        value={{
+          user: { id: "sec-1", role: "security" },
+          isLoading: false,
+          signIn: vi.fn(),
+          signUp: vi.fn(),
+          logout,
+        }}
+      >
+        <MemoryRouter initialEntries={["/reset-password?token=valid-token-456"]}>
+          <Routes>
+            <Route path="/" element={<div>security dashboard</div>} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/login" element={<div>login page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    );
+
+    expect(screen.getByRole("heading", { name: /reset your password/i })).toBeInTheDocument();
+    expect(screen.queryByText("security dashboard")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/new password/i), {
+      target: { value: "Password123" },
+    });
+    fireEvent.change(screen.getByLabelText(/confirm password/i), {
+      target: { value: "Password123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /reset password/i }));
+
+    await waitFor(() => {
+      expect(authApi.resetPassword).toHaveBeenCalledWith({
+        token: "valid-token-456",
+        password: "Password123",
+      });
+    });
+    expect(logout).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("login page")).toBeInTheDocument();
   });
 });

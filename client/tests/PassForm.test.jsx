@@ -11,6 +11,7 @@ import { useAuth } from "../src/features/auth/hooks/useAuth.js";
 vi.mock("../src/features/gatepass/api.js", () => ({
   createPass: vi.fn(),
   getPasses: vi.fn(),
+  getPassById: vi.fn(),
 }));
 
 vi.mock("../src/features/profile/hooks/useProfile.js", () => ({

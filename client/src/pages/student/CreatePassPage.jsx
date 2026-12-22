@@ -19,12 +19,14 @@ export default function CreatePassPage() {
       />
       <PassForm onSuccess={setCreated} />
       {created && (
-        <>
+        <div className="content-section stack">
           <PassCard pass={created.pass} qrToken={created.qrToken} student={student} />
-          <p>
-            <Link to={ROUTES.HISTORY}>View pass history</Link>
-          </p>
-        </>
+          <div>
+            <Link className="button button-secondary" to={ROUTES.HISTORY}>
+              View pass history
+            </Link>
+          </div>
+        </div>
       )}
     </>
   );

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="client/src/assets/brand/logo-full.png" alt="SGPS - SVIT Gate Pass System" width="480" />
+  <img src="client/src/assets/brand/SGPS-logo.svg" alt="SGPS - SVIT Gate Pass System" width="480" />
 </p>
 
 # SVIT Gate Pass System (SGPS)
@@ -123,11 +123,14 @@ Key `client/.env` variable (see [client/.env.example](client/.env.example)):
 
 - `VITE_API_URL` — Backend API base URL (default `http://localhost:5000/api/v1`).
 
-### 3. Seed Initial Admin (Optional)
+### 3. Seed Initial Admin or Demo Data (Optional)
 
 ```bash
 npm --prefix server run seed
+npm --prefix server run seed:demo   # local/UAT only; refuses NODE_ENV=production
 ```
+
+`seed:demo` creates a demo admin (reuses an existing admin if present), a security guard (`demo_security`), 6 complete verified students (`demo_student1`–`demo_student6`), and 7 passes spanning all 6 statuses (`GP-DEMO-0001`–`GP-DEMO-0007`). It is idempotent and supports an optional `DEMO_PASSWORD` environment override.
 
 ### 4. Run in Development
 
@@ -156,6 +159,7 @@ Additional package-specific scripts:
 
 - `npm --prefix server run start` — Run the production API server (`node src/server.js`)
 - `npm --prefix server run seed` — Seed the initial admin account
+- `npm --prefix server run seed:demo` — Seed idempotent demo users, staff, and passes in all statuses (non-production only)
 - `npm --prefix client run test:e2e` — Run Playwright end-to-end tests
 
 ## API Overview
