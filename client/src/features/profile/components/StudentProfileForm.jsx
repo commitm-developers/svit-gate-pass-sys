@@ -14,13 +14,12 @@ import {
 } from "../hooks/useProfile.js";
 import {
   buildStepPayload,
-  dataUrlToFile,
   extractProfileApiError,
   getProfileCompletion,
   PROFILE_STEPS,
   validateProfileStep,
 } from "../utils/profileValidation.js";
-import CameraCapture from "./CameraCapture.jsx";
+import LivenessCamera from "./LivenessCamera.jsx";
 import CertificateUpload from "./CertificateUpload.jsx";
 import ProfileSteps from "./ProfileSteps.jsx";
 
@@ -136,10 +135,10 @@ export default function StudentProfileForm() {
     }
   }
 
-  async function handlePhotoCapture(dataUrl) {
+  async function handlePhotoCapture(file) {
+    if (!file) return;
     setPhotoError("");
     try {
-      const file = dataUrlToFile(dataUrl, "live-photo.png");
       await uploadLivePhoto.mutateAsync(file);
       toast.success("Live photo uploaded.");
     } catch (error) {
@@ -329,8 +328,8 @@ export default function StudentProfileForm() {
         </form>
       ) : (
         <div className="form-stack">
-          <div className="profile-fields">
-            <CameraCapture
+          <div className="profile-documents-grid">
+            <LivenessCamera
               onCapture={handlePhotoCapture}
               existingPhotoUrl={profile?.livePhoto?.url || ""}
               isUploading={uploadLivePhoto.isPending}

@@ -358,7 +358,7 @@ describe("StudentProfileForm", () => {
       );
     });
 
-    expect(await screen.findByRole("status")).toHaveTextContent(/100% complete/i);
+    expect(await screen.findByText(/100% complete/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /request a gate pass/i })).toHaveAttribute(
       "href",
       "/student/passes/new",
