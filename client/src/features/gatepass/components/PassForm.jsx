@@ -125,12 +125,12 @@ export default function PassForm({ onSuccess }) {
         <h2 className="pass-form-heading">Trip details</h2>
         <div className="profile-fields">
           <Input
-            label="Reason for leaving (optional)"
+            label="Reason for leaving"
             value={purpose}
             onChange={(event) => setPurpose(event.target.value)}
           />
           <Input
-            label="Destination (optional)"
+            label="Destination"
             value={destination}
             onChange={(event) => setDestination(event.target.value)}
           />

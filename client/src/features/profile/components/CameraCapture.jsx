@@ -4,6 +4,7 @@ import { useCamera } from "../../../hooks/useCamera.js";
 
 export default function CameraCapture({
   onCapture,
+  onRetake,
   existingPhotoUrl = "",
   isUploading = false,
   uploadError = "",
@@ -40,6 +41,7 @@ export default function CameraCapture({
   function retake() {
     setCaptureError("");
     setCapturedUrl("");
+    onRetake?.();
     start();
   }
 
@@ -93,7 +95,7 @@ export default function CameraCapture({
           <Button
             type="button"
             variant="secondary"
-            onClick={start}
+            onClick={existingPhotoUrl ? retake : start}
             disabled={isStarting || isUploading}
           >
             {isStarting

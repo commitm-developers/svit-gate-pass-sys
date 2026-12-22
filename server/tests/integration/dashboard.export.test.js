@@ -45,6 +45,7 @@ describe("GET /api/v1/dashboard/admin/export.csv", () => {
       name: "Test User",
       role: ROLES.STUDENT,
       isActive: true,
+      isEmailVerified: true,
       ...overrides,
     });
 

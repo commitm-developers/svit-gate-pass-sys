@@ -3,12 +3,13 @@ import { AlertCircle } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { ROUTES } from "../../../constants/routes.js";
+import { register as registerUser } from "../api.js";
 import { useAuth } from "../hooks/useAuth.js";
 import { isValidEmail } from "../../../utils/validators.js";
 import Button from "../../../components/ui/Button.jsx";
 import Input from "../../../components/ui/Input.jsx";
 
-const USERNAME_PATTERN = /^[a-z0-9_.-]+$/;
+const USERNAME_PATTERN = /^[a-z0-9_]+$/;
 const PASSWORD_LETTER_PATTERN = /[A-Za-z]/;
 const PASSWORD_NUMBER_PATTERN = /[0-9]/;
 
@@ -27,22 +28,22 @@ function validateRegisterForm(values) {
 
   if (!username) {
     errors.username = "Username is required";
-  } else if (username.length < 3 || username.length > 30) {
-    errors.username = "Username must be between 3 and 30 characters";
+  } else if (username.length < 8 || username.length > 15) {
+    errors.username = "Username must be 8–15 characters";
   } else if (!USERNAME_PATTERN.test(username)) {
-    errors.username = "Username may only contain letters, numbers, dots, underscores, and hyphens";
+    errors.username = "Username may only contain letters, numbers, and underscores";
   }
 
   if (!email) {
     errors.email = "Email is required";
   } else if (!isValidEmail(email)) {
-    errors.email = "Please provide a valid email address";
+    errors.email = "Please enter a valid email address";
   }
 
   if (!password) {
     errors.password = "Password is required";
-  } else if (password.length < 8) {
-    errors.password = "Password must be at least 8 characters";
+  } else if (password.length < 8 || password.length > 15) {
+    errors.password = "Password must be 8–15 characters";
   } else if (!PASSWORD_LETTER_PATTERN.test(password) || !PASSWORD_NUMBER_PATTERN.test(password)) {
     errors.password = "Password must contain at least one letter and one number";
   }
@@ -136,12 +137,30 @@ export default function RegisterForm({ onSigningUpChange } = {}) {
     setIsSubmitting(true);
     onSigningUpChange?.(true);
     try {
-      await signUp({
+      const payload = {
         name: form.name.trim(),
         username: form.username.trim().toLowerCase(),
         email: form.email.trim().toLowerCase(),
         password: form.password,
-      });
+      };
+      if (import.meta.env.VITE_ENABLE_EMAIL_OTP !== "false") {
+        const result = await registerUser(payload);
+        if (result?.requiresEmailVerification) {
+          onSigningUpChange?.(false);
+          navigate(ROUTES.VERIFY_EMAIL, {
+            replace: true,
+            state: { email: result.email || payload.email, fromRegister: true },
+          });
+          return;
+        }
+        onSigningUpChange?.(false);
+        navigate(ROUTES.LOGIN, {
+          replace: true,
+          state: { message: "Account created. Please sign in." },
+        });
+        return;
+      }
+      await signUp(payload);
       navigate(ROUTES.PROFILE, { replace: true });
     } catch (error) {
       onSigningUpChange?.(false);
@@ -175,6 +194,8 @@ export default function RegisterForm({ onSigningUpChange } = {}) {
       <Input
         label="Username"
         required
+        minLength={8}
+        maxLength={15}
         autoComplete="username"
         value={form.username}
         error={fieldErrors.username}
@@ -193,6 +214,8 @@ export default function RegisterForm({ onSigningUpChange } = {}) {
         label="Password"
         type="password"
         required
+        minLength={8}
+        maxLength={15}
         autoComplete="new-password"
         value={form.password}
         error={fieldErrors.password}
