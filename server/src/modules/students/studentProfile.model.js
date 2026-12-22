@@ -83,7 +83,7 @@ const studentProfileSchema = new mongoose.Schema(
     year: {
       type: Number,
       min: 1,
-      max: 6,
+      max: 4,
       default: null,
     },
     hostelBlock: {

@@ -13,9 +13,7 @@ const REQUIRED_TEXT_FIELDS = [
   "phone",
   "parentPhone",
   "permanentAddress",
-  "enrollmentNumber",
   "department",
-  "hostelBlock",
   "roomNumber",
   "parentName",
 ];

@@ -47,8 +47,8 @@ export const updateProfileSchema = z
     year: z.coerce
       .number({ error: "Year must be a number" })
       .int("Year must be an integer")
-      .min(1, "Year must be between 1 and 6")
-      .max(6, "Year must be between 1 and 6")
+      .min(1, "Year must be between 1 and 4")
+      .max(4, "Year must be between 1 and 4")
       .optional(),
     hostelBlock: z
       .string()

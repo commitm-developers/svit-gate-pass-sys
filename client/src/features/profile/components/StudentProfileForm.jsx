@@ -15,6 +15,7 @@ import {
 import {
   buildStepPayload,
   dataUrlToFile,
+  DEPARTMENT_OPTIONS,
   extractProfileApiError,
   getProfileCompletion,
   PROFILE_STEPS,
@@ -27,14 +28,12 @@ import ProfileSteps from "./ProfileSteps.jsx";
 function toFormValues(profile, fallbackName = "") {
   return {
     fullName: profile?.fullName || fallbackName,
-    enrollmentNumber: profile?.enrollmentNumber || "",
     department: profile?.department || "",
     year: profile?.year ? String(profile.year) : "",
     phone: profile?.phone || "",
     parentName: profile?.parentName || "",
     parentPhone: profile?.parentPhone || "",
     permanentAddress: profile?.permanentAddress || "",
-    hostelBlock: profile?.hostelBlock || "",
     roomNumber: profile?.roomNumber || "",
   };
 }
@@ -50,6 +49,8 @@ export default function StudentProfileForm() {
   const fallbackName = user?.name || "";
   const addressId = useId();
   const addressErrorId = `${addressId}-error`;
+  const departmentId = useId();
+  const departmentErrorId = `${departmentId}-error`;
 
   const [currentStep, setCurrentStep] = useState(0);
   const [values, setValues] = useState(() => toFormValues(profile, fallbackName));
@@ -245,39 +246,55 @@ export default function StudentProfileForm() {
                 required
               />
               <Input label="Username" name="username" value={username} readOnly disabled />
-              <Input
-                label="Enrollment number"
-                name="enrollmentNumber"
-                value={values.enrollmentNumber}
-                onChange={(e) => updateField("enrollmentNumber", e.target.value)}
-                error={fieldErrors.enrollmentNumber}
-                placeholder="e.g. SVIT2024CS001"
-                required
-              />
               <div className="profile-fields">
-                <Input
-                  label="Department"
-                  name="department"
-                  value={values.department}
-                  onChange={(e) => updateField("department", e.target.value)}
-                  error={fieldErrors.department}
-                  placeholder="e.g. Computer Engineering"
-                  required
-                />
+                <div className="field">
+                  <label htmlFor={departmentId}>Department</label>
+                  <select
+                    id={departmentId}
+                    name="department"
+                    className={`input${fieldErrors.department ? " input-error" : ""}`}
+                    value={values.department}
+                    onChange={(e) => updateField("department", e.target.value)}
+                    aria-invalid={fieldErrors.department ? true : undefined}
+                    aria-describedby={fieldErrors.department ? departmentErrorId : undefined}
+                    required
+                  >
+                    <option value="">Select department</option>
+                    {DEPARTMENT_OPTIONS.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                  {fieldErrors.department ? (
+                    <span id={departmentErrorId} className="field-error">
+                      {fieldErrors.department}
+                    </span>
+                  ) : null}
+                </div>
                 <Input
                   label="Year"
                   name="year"
                   type="number"
                   min={1}
-                  max={6}
+                  max={4}
                   step={1}
                   value={values.year}
                   onChange={(e) => updateField("year", e.target.value)}
                   error={fieldErrors.year}
-                  placeholder="1 to 6"
+                  placeholder="1 to 4"
                   required
                 />
               </div>
+              <Input
+                label="Room number"
+                name="roomNumber"
+                value={values.roomNumber}
+                onChange={(e) => updateField("roomNumber", e.target.value)}
+                error={fieldErrors.roomNumber}
+                placeholder="e.g. 204"
+                required
+              />
             </>
           )}
 
@@ -318,11 +335,6 @@ export default function StudentProfileForm() {
                 placeholder="10-digit mobile number"
                 required
               />
-            </>
-          )}
-
-          {step.id === "address" && (
-            <>
               <div className="field">
                 <label htmlFor={addressId}>Permanent address</label>
                 <textarea
@@ -341,26 +353,6 @@ export default function StudentProfileForm() {
                     {fieldErrors.permanentAddress}
                   </span>
                 ) : null}
-              </div>
-              <div className="profile-fields">
-                <Input
-                  label="Hostel block"
-                  name="hostelBlock"
-                  value={values.hostelBlock}
-                  onChange={(e) => updateField("hostelBlock", e.target.value)}
-                  error={fieldErrors.hostelBlock}
-                  placeholder="e.g. Block A"
-                  required
-                />
-                <Input
-                  label="Room number"
-                  name="roomNumber"
-                  value={values.roomNumber}
-                  onChange={(e) => updateField("roomNumber", e.target.value)}
-                  error={fieldErrors.roomNumber}
-                  placeholder="e.g. 204"
-                  required
-                />
               </div>
             </>
           )}

@@ -1,18 +1,17 @@
 export const PROFILE_STEPS = [
   { id: "personal", label: "Personal" },
-  { id: "contact", label: "Contact & parent" },
-  { id: "address", label: "Address" },
+  { id: "contact", label: "Contact & address" },
   { id: "documents", label: "Documents" },
 ];
+
+export const DEPARTMENT_OPTIONS = ["Engineering", "Nursing", "Agriculture", "Pharmacy"];
 
 export const REQUIRED_PROFILE_FIELDS = [
   "fullName",
   "phone",
   "parentPhone",
   "permanentAddress",
-  "enrollmentNumber",
   "department",
-  "hostelBlock",
   "roomNumber",
   "parentName",
   "year",
@@ -21,7 +20,6 @@ export const REQUIRED_PROFILE_FIELDS = [
 ];
 
 const PHONE_PATTERN = /^[0-9]{10}$/;
-const ENROLLMENT_PATTERN = /^[A-Za-z0-9/_-]+$/;
 export const MAX_CERTIFICATE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_CERTIFICATE_TYPES = ["application/pdf", "image/jpeg", "image/png"];
 
@@ -76,24 +74,21 @@ export function validateProfileStep(stepId, values) {
 
   if (stepId === "personal") {
     const fullName = (values.fullName || "").trim();
-    const enrollmentNumber = (values.enrollmentNumber || "").trim();
     const department = (values.department || "").trim();
     const yearValue = Number(values.year);
+    const roomNumber = (values.roomNumber || "").trim();
 
     if (fullName.length < 2 || fullName.length > 100) {
       errors.fullName = "Full name must be between 2 and 100 characters.";
     }
-    if (enrollmentNumber.length < 3 || enrollmentNumber.length > 30) {
-      errors.enrollmentNumber = "Enrollment number must be between 3 and 30 characters.";
-    } else if (!ENROLLMENT_PATTERN.test(enrollmentNumber)) {
-      errors.enrollmentNumber =
-        "Enrollment number may only contain letters, numbers, slashes, underscores, and hyphens.";
+    if (!DEPARTMENT_OPTIONS.includes(department)) {
+      errors.department = "Please select a department.";
     }
-    if (department.length < 2 || department.length > 100) {
-      errors.department = "Department must be between 2 and 100 characters.";
+    if (!Number.isInteger(yearValue) || yearValue < 1 || yearValue > 4) {
+      errors.year = "Year must be a whole number between 1 and 4.";
     }
-    if (!Number.isInteger(yearValue) || yearValue < 1 || yearValue > 6) {
-      errors.year = "Year must be a whole number between 1 and 6.";
+    if (roomNumber.length < 1 || roomNumber.length > 20) {
+      errors.roomNumber = "Room number is required (max 20 characters).";
     }
   }
 
@@ -101,6 +96,7 @@ export function validateProfileStep(stepId, values) {
     const phone = (values.phone || "").trim();
     const parentName = (values.parentName || "").trim();
     const parentPhone = (values.parentPhone || "").trim();
+    const permanentAddress = (values.permanentAddress || "").trim();
 
     if (!PHONE_PATTERN.test(phone)) {
       errors.phone = "Phone number must be exactly 10 digits.";
@@ -113,21 +109,8 @@ export function validateProfileStep(stepId, values) {
     } else if (phone && parentPhone === phone) {
       errors.parentPhone = "Parent phone must be different from student phone.";
     }
-  }
-
-  if (stepId === "address") {
-    const permanentAddress = (values.permanentAddress || "").trim();
-    const hostelBlock = (values.hostelBlock || "").trim();
-    const roomNumber = (values.roomNumber || "").trim();
-
     if (permanentAddress.length < 5 || permanentAddress.length > 500) {
       errors.permanentAddress = "Permanent address must be between 5 and 500 characters.";
-    }
-    if (hostelBlock.length < 1 || hostelBlock.length > 50) {
-      errors.hostelBlock = "Hostel block is required (max 50 characters).";
-    }
-    if (roomNumber.length < 1 || roomNumber.length > 20) {
-      errors.roomNumber = "Room number is required (max 20 characters).";
     }
   }
 
@@ -138,9 +121,9 @@ export function buildStepPayload(stepId, values) {
   if (stepId === "personal") {
     return {
       fullName: values.fullName.trim(),
-      enrollmentNumber: values.enrollmentNumber.trim().toUpperCase(),
       department: values.department.trim(),
       year: Number(values.year),
+      roomNumber: values.roomNumber.trim(),
     };
   }
 
@@ -149,14 +132,7 @@ export function buildStepPayload(stepId, values) {
       phone: values.phone.trim(),
       parentName: values.parentName.trim(),
       parentPhone: values.parentPhone.trim(),
-    };
-  }
-
-  if (stepId === "address") {
-    return {
       permanentAddress: values.permanentAddress.trim(),
-      hostelBlock: values.hostelBlock.trim(),
-      roomNumber: values.roomNumber.trim(),
     };
   }
 
