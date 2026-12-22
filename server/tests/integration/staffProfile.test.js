@@ -72,6 +72,7 @@ describe("Staff profile APIs", () => {
       name: "Staff User",
       role: ROLES.SECURITY,
       isActive: true,
+      isEmailVerified: true,
       ...overrides,
     });
 

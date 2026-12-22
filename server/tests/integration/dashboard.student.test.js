@@ -46,6 +46,7 @@ describe("GET /api/v1/dashboard/student/stats", () => {
       name: "Test User",
       role: ROLES.STUDENT,
       isActive: true,
+      isEmailVerified: true,
       ...overrides,
     });
 

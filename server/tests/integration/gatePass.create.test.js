@@ -51,6 +51,7 @@ describe("POST /api/v1/gate-passes", () => {
       name: "Test User",
       role: ROLES.STUDENT,
       isActive: true,
+      isEmailVerified: true,
       ...overrides,
     });
 

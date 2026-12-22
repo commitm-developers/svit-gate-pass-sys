@@ -52,6 +52,7 @@ describe("Gate pass detail & historical QR API (GET /api/v1/gate-passes/:id)", (
       name: "Test User",
       role: ROLES.STUDENT,
       isActive: true,
+      isEmailVerified: true,
       ...overrides,
     });
 

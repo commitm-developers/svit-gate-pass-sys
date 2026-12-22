@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { register as registerUser } from "../src/features/auth/api.js";
 import RegisterForm from "../src/features/auth/components/RegisterForm.jsx";
 import { useAuth } from "../src/features/auth/hooks/useAuth.js";
 
@@ -9,15 +10,26 @@ vi.mock("../src/features/auth/hooks/useAuth.js", () => ({
   useAuth: vi.fn(),
 }));
 
+vi.mock("../src/features/auth/api.js", () => ({
+  register: vi.fn(),
+}));
+
 vi.mock("sonner", () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }));
+
+function VerifyEmailStub() {
+  const location = useLocation();
+  return <div>verify email page: {location.state?.email}</div>;
+}
 
 function renderRegister() {
   return render(
     <MemoryRouter initialEntries={["/register"]}>
       <Routes>
         <Route path="/register" element={<RegisterForm />} />
+        <Route path="/verify-email" element={<VerifyEmailStub />} />
+        <Route path="/login" element={<div>login page</div>} />
         <Route path="/student/profile" element={<div>profile completion page</div>} />
       </Routes>
     </MemoryRouter>,
@@ -103,9 +115,13 @@ describe("RegisterForm", () => {
     expect(screen.queryByText("Passwords do not match")).not.toBeInTheDocument();
   });
 
-  it("submits normalized registration fields and redirects to /student/profile on success", async () => {
-    const signUp = vi.fn().mockResolvedValue({ id: "u1", role: "student" });
+  it("submits normalized registration fields and redirects to /verify-email on success", async () => {
+    const signUp = vi.fn();
     useAuth.mockReturnValue({ signUp });
+    registerUser.mockResolvedValue({
+      requiresEmailVerification: true,
+      email: "aarav@svit.edu.in",
+    });
 
     renderRegister();
     fillForm({
@@ -118,7 +134,7 @@ describe("RegisterForm", () => {
     fireEvent.click(screen.getByRole("button", { name: /create account/i }));
 
     await waitFor(() => {
-      expect(signUp).toHaveBeenCalledWith({
+      expect(registerUser).toHaveBeenCalledWith({
         name: "Aarav Patel",
         username: "aarav_01",
         email: "aarav@svit.edu.in",
@@ -126,24 +142,24 @@ describe("RegisterForm", () => {
       });
     });
 
-    expect(await screen.findByText("profile completion page")).toBeInTheDocument();
+    expect(signUp).not.toHaveBeenCalled();
+    expect(await screen.findByText("verify email page: aarav@svit.edu.in")).toBeInTheDocument();
   });
 
   it("displays server error message and field details from the backend error envelope", async () => {
-    useAuth.mockReturnValue({
-      signUp: vi.fn().mockRejectedValue({
-        response: {
-          status: 400,
-          data: {
-            success: false,
-            error: {
-              code: "VALIDATION_ERROR",
-              message: "Invalid input",
-              details: [{ path: "username", message: "Username is already taken" }],
-            },
+    useAuth.mockReturnValue({ signUp: vi.fn() });
+    registerUser.mockRejectedValue({
+      response: {
+        status: 400,
+        data: {
+          success: false,
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "Invalid input",
+            details: [{ path: "username", message: "Username is already taken" }],
           },
         },
-      }),
+      },
     });
 
     renderRegister();
@@ -157,12 +173,11 @@ describe("RegisterForm", () => {
   });
 
   it("falls back to safe messages for 409, 429, and 500 responses without details", async () => {
-    const signUp = vi
-      .fn()
+    useAuth.mockReturnValue({ signUp: vi.fn() });
+    registerUser
       .mockRejectedValueOnce({ response: { status: 409, data: {} } })
       .mockRejectedValueOnce({ response: { status: 429, data: {} } })
       .mockRejectedValueOnce({ response: { status: 500, data: { error: { message: "Secret" } } } });
-    useAuth.mockReturnValue({ signUp });
 
     renderRegister();
     fillForm();

@@ -1,8 +1,12 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import request from "supertest";
+
+vi.mock("../../src/modules/email-otp/emailOtp.mailer.js", () => ({
+  sendOtpEmail: vi.fn().mockResolvedValue({ messageId: "mock-otp-id" }),
+}));
 import app from "../../src/app.js";
 import { connectDatabase, disconnectDatabase } from "../../src/config/database.js";
 import { env } from "../../src/config/env.js";
@@ -40,6 +44,7 @@ describe("Admin security accounts API", () => {
       name: "Test User",
       role: ROLES.ADMIN,
       isActive: true,
+      isEmailVerified: true,
       ...overrides,
     });
 
@@ -273,7 +278,15 @@ describe("Admin security accounts API", () => {
         .send({ ...securityPayload, role: ROLES.SECURITY });
 
       expect(res.status).toBe(201);
-      expect(res.body.data.user.role).toBe(ROLES.STUDENT);
+      expect(res.body.data).toEqual({
+        requiresEmailVerification: true,
+        email: securityPayload.email,
+      });
+
+      const stored = await User.findOne({ email: securityPayload.email }).lean();
+      expect(stored).not.toBeNull();
+      expect(stored.role).toBe(ROLES.STUDENT);
+      expect(stored.isEmailVerified).toBe(false);
     });
   });
 
@@ -297,7 +310,9 @@ describe("Admin security accounts API", () => {
         identifier: securityPayload.username,
         password: securityPayload.password,
       });
+      expect(loginBefore.status).toBe(200);
       const guardCookie = loginBefore.headers["set-cookie"];
+      expect(guardCookie).toBeDefined();
 
       const resetRes = await request(app)
         .post(`/api/v1/admin/security/${guardId}/reset-password`)

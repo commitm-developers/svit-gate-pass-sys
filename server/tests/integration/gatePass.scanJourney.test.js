@@ -57,6 +57,7 @@ describe("gate pass scan journey (QA-01)", () => {
       name: "Test User",
       role: ROLES.STUDENT,
       isActive: true,
+      isEmailVerified: true,
       ...overrides,
     });
 
