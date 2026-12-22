@@ -34,6 +34,22 @@ export async function uploadHostelCertificate(file, onProgress) {
   return data.data;
 }
 
+export async function verifyFeeReceipt(file, onProgress) {
+  const formData = new FormData();
+  formData.append("receipt", file);
+
+  const { data } = await api.post("/profile/fee-receipt", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+    onUploadProgress: (progressEvent) => {
+      if (!onProgress || !progressEvent.total) return;
+      const percent = Math.min(100, Math.round((progressEvent.loaded / progressEvent.total) * 100));
+      onProgress(percent);
+    },
+  });
+
+  return data.data;
+}
+
 export async function getStaffProfile() {
   const { data } = await api.get("/staff-profile");
   return data.data;
