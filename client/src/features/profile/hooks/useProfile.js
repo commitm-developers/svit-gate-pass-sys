@@ -3,8 +3,8 @@ import { getProfile, updateProfile, uploadHostelCertificate, uploadLivePhoto } f
 
 export const PROFILE_QUERY_KEY = ["profile"];
 
-export function useProfile() {
-  return useQuery({ queryKey: PROFILE_QUERY_KEY, queryFn: getProfile });
+export function useProfile(options = {}) {
+  return useQuery({ queryKey: PROFILE_QUERY_KEY, queryFn: getProfile, ...options });
 }
 
 export function useUpdateProfile() {
