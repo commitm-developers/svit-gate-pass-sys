@@ -20,7 +20,7 @@ export const REQUIRED_PROFILE_FIELDS = [
   "hostelCertificate",
 ];
 
-const PHONE_PATTERN = /^\+?[0-9]{10,15}$/;
+const PHONE_PATTERN = /^[0-9]{10}$/;
 const ENROLLMENT_PATTERN = /^[A-Za-z0-9/_-]+$/;
 export const MAX_CERTIFICATE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_CERTIFICATE_TYPES = ["application/pdf", "image/jpeg", "image/png"];
@@ -103,13 +103,13 @@ export function validateProfileStep(stepId, values) {
     const parentPhone = (values.parentPhone || "").trim();
 
     if (!PHONE_PATTERN.test(phone)) {
-      errors.phone = "Phone number must be 10 to 15 digits.";
+      errors.phone = "Phone number must be exactly 10 digits.";
     }
     if (parentName.length < 2 || parentName.length > 100) {
       errors.parentName = "Parent name must be between 2 and 100 characters.";
     }
     if (!PHONE_PATTERN.test(parentPhone)) {
-      errors.parentPhone = "Parent phone number must be 10 to 15 digits.";
+      errors.parentPhone = "Parent phone number must be exactly 10 digits.";
     } else if (phone && parentPhone === phone) {
       errors.parentPhone = "Parent phone must be different from student phone.";
     }

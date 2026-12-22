@@ -29,6 +29,16 @@ const emailOtpSchema = new mongoose.Schema(
       required: true,
       default: Date.now,
     },
+    pendingUser: {
+      type: {
+        username: { type: String, required: true, trim: true, lowercase: true },
+        name: { type: String, trim: true, default: "" },
+        passwordHash: { type: String, required: true },
+        role: { type: String, default: "student" },
+      },
+      default: null,
+      _id: false,
+    },
   },
   {
     timestamps: true,

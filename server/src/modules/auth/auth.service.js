@@ -90,19 +90,25 @@ export async function registerStudent({ username, email, password, name }) {
 
   const passwordHash = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
 
+  if (env.enableEmailOtp) {
+    await sendOtp(email, {
+      pendingUser: {
+        username,
+        name: name ?? "",
+        passwordHash,
+        role: ROLES.STUDENT,
+      },
+    });
+    return { requiresEmailVerification: true, email };
+  }
+
   const user = await User.create({
     username,
     email,
     passwordHash,
     ...(name !== undefined ? { name } : {}),
     role: ROLES.STUDENT,
-    ...(env.enableEmailOtp ? { isEmailVerified: false } : {}),
   });
-
-  if (env.enableEmailOtp) {
-    await sendOtp(user.email);
-    return { requiresEmailVerification: true, email: user.email };
-  }
 
   return issueSession(user);
 }

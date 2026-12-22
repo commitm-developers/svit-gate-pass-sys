@@ -58,6 +58,10 @@ export default function StudentProfileForm() {
   const [photoError, setPhotoError] = useState("");
   const [certificateError, setCertificateError] = useState("");
   const [certificateProgress, setCertificateProgress] = useState(null);
+  const [pendingPhotoFile, setPendingPhotoFile] = useState(null);
+  const [photoCleared, setPhotoCleared] = useState(false);
+  const [pendingCertificateFile, setPendingCertificateFile] = useState(null);
+  const [isSavingDocuments, setIsSavingDocuments] = useState(false);
 
   useEffect(() => {
     if (profile) {
@@ -136,36 +140,80 @@ export default function StudentProfileForm() {
     }
   }
 
-  async function handlePhotoCapture(dataUrl) {
+  function handlePhotoCapture(dataUrl) {
     setPhotoError("");
-    try {
-      const file = dataUrlToFile(dataUrl, "live-photo.png");
-      await uploadLivePhoto.mutateAsync(file);
-      toast.success("Live photo uploaded.");
-    } catch (error) {
-      const parsed = extractProfileApiError(error);
-      setPhotoError(parsed.message);
-      toast.error(parsed.message);
-    }
+    const file = dataUrlToFile(dataUrl, "live-photo.png");
+    setPendingPhotoFile(file);
+    setPhotoCleared(false);
   }
 
-  async function handleCertificateChange(file) {
-    if (!file) return;
+  function handlePhotoRetake() {
+    setPhotoError("");
+    setPendingPhotoFile(null);
+    setPhotoCleared(true);
+  }
+
+  function handleCertificateChange(file) {
     setCertificateError("");
-    setCertificateProgress(0);
+    setPendingCertificateFile(file || null);
+  }
+
+  async function handleSaveDocuments(event) {
+    event.preventDefault();
+    const hasPhoto = Boolean(pendingPhotoFile || (!photoCleared && profile?.livePhoto?.url));
+    const hasCertificate = Boolean(pendingCertificateFile || profile?.hostelCertificate?.url);
+
+    let missing = false;
+    if (!hasPhoto) {
+      setPhotoError("Please capture a live photo before saving.");
+      missing = true;
+    } else {
+      setPhotoError("");
+    }
+
+    if (!hasCertificate) {
+      setCertificateError("Please select a hostel certificate before saving.");
+      missing = true;
+    } else {
+      setCertificateError("");
+    }
+
+    if (missing) {
+      return;
+    }
+
+    if (!pendingPhotoFile && !pendingCertificateFile) {
+      toast.success("Documents are already saved.");
+      return;
+    }
+
+    setFormError("");
+    setIsSavingDocuments(true);
     try {
-      await uploadCertificate.mutateAsync({
-        file,
-        onProgress: (percent) => setCertificateProgress(percent),
-      });
-      setCertificateProgress(100);
-      toast.success("Hostel certificate uploaded.");
+      if (pendingPhotoFile) {
+        await uploadLivePhoto.mutateAsync(pendingPhotoFile);
+        setPendingPhotoFile(null);
+        setPhotoCleared(false);
+      }
+
+      if (pendingCertificateFile) {
+        setCertificateProgress(0);
+        await uploadCertificate.mutateAsync({
+          file: pendingCertificateFile,
+          onProgress: (percent) => setCertificateProgress(percent),
+        });
+        setCertificateProgress(100);
+        setPendingCertificateFile(null);
+      }
+
+      toast.success("Documents saved.");
     } catch (error) {
       const parsed = extractProfileApiError(error);
-      setCertificateError(parsed.message);
+      setFormError(parsed.message);
       toast.error(parsed.message);
     } finally {
       setCertificateProgress(null);
+      setIsSavingDocuments(false);
     }
   }
 
@@ -240,10 +288,12 @@ export default function StudentProfileForm() {
                 label="Phone number"
                 name="phone"
                 type="tel"
+                inputMode="numeric"
+                maxLength={10}
                 value={values.phone}
-                onChange={(e) => updateField("phone", e.target.value)}
+                onChange={(e) => updateField("phone", e.target.value.replace(/\D/g, "").slice(0, 10))}
                 error={fieldErrors.phone}
-                placeholder="10 to 15 digits"
+                placeholder="10-digit mobile number"
                 required
               />
               <Input
@@ -258,10 +308,14 @@ export default function StudentProfileForm() {
                 label="Parent phone number"
                 name="parentPhone"
                 type="tel"
+                inputMode="numeric"
+                maxLength={10}
                 value={values.parentPhone}
-                onChange={(e) => updateField("parentPhone", e.target.value)}
+                onChange={(e) =>
+                  updateField("parentPhone", e.target.value.replace(/\D/g, "").slice(0, 10))
+                }
                 error={fieldErrors.parentPhone}
-                placeholder="Must differ from your phone"
+                placeholder="10-digit mobile number"
                 required
               />
             </>
@@ -328,41 +382,51 @@ export default function StudentProfileForm() {
           </div>
         </form>
       ) : (
-        <div className="form-stack">
+        <form className="form-stack" onSubmit={handleSaveDocuments} noValidate>
           <div className="profile-fields">
             <CameraCapture
               onCapture={handlePhotoCapture}
-              existingPhotoUrl={profile?.livePhoto?.url || ""}
-              isUploading={uploadLivePhoto.isPending}
+              onRetake={handlePhotoRetake}
+              existingPhotoUrl={photoCleared ? "" : profile?.livePhoto?.url || ""}
+              isUploading={isSavingDocuments && Boolean(pendingPhotoFile)}
               uploadError={photoError}
             />
             <CertificateUpload
               onChange={handleCertificateChange}
               existingCertificate={profile?.hostelCertificate}
-              isUploading={uploadCertificate.isPending}
+              isUploading={isSavingDocuments && Boolean(pendingCertificateFile)}
               uploadProgress={certificateProgress}
               error={certificateError}
             />
           </div>
 
-          {completion.isComplete ? (
+          {completion.isComplete && !photoCleared && !pendingPhotoFile && !pendingCertificateFile ? (
             <div className="profile-complete-banner" role="status">
               <p>Your profile is 100% complete. You can now request a gate pass.</p>
               <Link to={ROUTES.CREATE_PASS}>Request a gate pass</Link>
             </div>
           ) : (
             <p className="field-hint">
-              Missing {completion.missingFields.length} of {completion.totalCount} required items:{" "}
-              {completion.missingFields.join(", ")}.
+              {pendingPhotoFile || pendingCertificateFile
+                ? "Click Save & continue to store your photo and hostel certificate."
+                : `Missing ${completion.missingFields.length} of ${completion.totalCount} required items: ${completion.missingFields.join(", ")}.`}
             </p>
           )}
 
           <div className="form-actions-row">
-            <Button type="button" variant="secondary" onClick={() => goToStep(currentStep - 1)}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => goToStep(currentStep - 1)}
+              disabled={isSavingDocuments}
+            >
               Back
             </Button>
+            <Button type="submit" disabled={isSavingDocuments}>
+              {isSavingDocuments ? "Saving..." : "Save & continue"}
+            </Button>
           </div>
-        </div>
+        </form>
       )}
     </section>
   );

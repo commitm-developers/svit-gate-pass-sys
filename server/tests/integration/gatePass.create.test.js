@@ -61,14 +61,18 @@ describe("POST /api/v1/gate-passes", () => {
     return { user, cookie: `${AUTH_COOKIE_NAME}=${token}` };
   }
 
+  let phoneCounter = 0;
+
   async function completeProfile(userId, enrollmentNumber = "22CS001") {
     // Seeded directly with every field the merged PROF-BE-01 service
     // counts toward completion (incl. livePhoto/hostelCertificate URLs,
     // which the upload endpoints will set in PROF-BE-02).
+    phoneCounter += 1;
+    const phone = String(9876543200 + phoneCounter);
     return StudentProfile.create({
       user: userId,
       fullName: "Aarav Patel",
-      phone: "9876543210",
+      phone,
       parentPhone: "9123456780",
       permanentAddress: "123 MG Road",
       enrollmentNumber,

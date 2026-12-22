@@ -102,7 +102,7 @@ describe("POST /api/v1/auth/forgot-password and /reset-password", () => {
     // Single-use: second attempt with the same token must fail
     const reuseRes = await request(app)
       .post("/api/v1/auth/reset-password")
-      .send({ token, password: "AnotherPassword123" });
+      .send({ token, password: "AnotherPass123" });
 
     expect(reuseRes.status).toBe(400);
     expect(reuseRes.body.success).toBe(false);

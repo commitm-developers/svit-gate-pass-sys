@@ -14,6 +14,7 @@ import { ERROR_CODES } from "../../src/constants/errorCodes.js";
 import { ROLES } from "../../src/constants/roles.js";
 import { AUTH_COOKIE_NAME, BCRYPT_SALT_ROUNDS } from "../../src/modules/auth/auth.service.js";
 import { User } from "../../src/modules/auth/user.model.js";
+import { EmailOtp } from "../../src/modules/email-otp/emailOtp.model.js";
 
 describe("Admin security accounts API", () => {
   let mongoServer;
@@ -283,10 +284,10 @@ describe("Admin security accounts API", () => {
         email: securityPayload.email,
       });
 
-      const stored = await User.findOne({ email: securityPayload.email }).lean();
-      expect(stored).not.toBeNull();
-      expect(stored.role).toBe(ROLES.STUDENT);
-      expect(stored.isEmailVerified).toBe(false);
+      expect(await User.findOne({ email: securityPayload.email })).toBeNull();
+      const pending = await EmailOtp.findOne({ email: securityPayload.email }).lean();
+      expect(pending).not.toBeNull();
+      expect(pending.pendingUser.role).toBe(ROLES.STUDENT);
     });
   });
 

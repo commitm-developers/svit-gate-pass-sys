@@ -62,12 +62,16 @@ describe("Gate pass detail & historical QR API (GET /api/v1/gate-passes/:id)", (
     return { user, cookie: `${AUTH_COOKIE_NAME}=${token}` };
   }
 
+  let phoneCounter = 0;
+
   async function createStudentWithProfile(enrollmentNumber = "22CS001") {
     const student = await createUserCookie({ name: "Aarav Patel" });
+    phoneCounter += 1;
+    const phone = String(9876543209 + phoneCounter);
     await StudentProfile.create({
       user: student.user.id,
       fullName: "Aarav Patel",
-      phone: "9876543210",
+      phone,
       parentPhone: "9123456780",
       permanentAddress: "123 MG Road",
       enrollmentNumber,

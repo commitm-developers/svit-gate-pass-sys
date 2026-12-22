@@ -125,8 +125,7 @@ describe("Email OTP verification flow", () => {
       expect(registerRes.headers["set-cookie"]).toBeUndefined();
 
       const savedUser = await ctx.User.findOne({ email: "otp.student@svit.edu.in" }).lean();
-      expect(savedUser).not.toBeNull();
-      expect(savedUser.isEmailVerified).toBe(false);
+      expect(savedUser).toBeNull();
 
       expect(sendOtpEmailMock).toHaveBeenCalledTimes(1);
       const otp = extractOtpFromLastEmail();
@@ -135,18 +134,23 @@ describe("Email OTP verification flow", () => {
       expect(savedOtp).not.toBeNull();
       expect(savedOtp.otpHash).not.toBe(otp);
       expect(savedOtp.otpHash).toBe(crypto.createHash("sha256").update(otp).digest("hex"));
+      expect(savedOtp.pendingUser).toMatchObject({
+        username: "otp_student",
+        name: "Priya Shah",
+        role: "student",
+      });
 
-      // Login blocked while unverified
+      // Login returns 401 while still only in pending storage (not a registered User yet)
       const blockedLogin = await request(ctx.app).post("/api/v1/auth/login").send({
         identifier: "otp.student@svit.edu.in",
         password: "Password123",
       });
-      expect(blockedLogin.status).toBe(403);
+      expect(blockedLogin.status).toBe(401);
       expect(blockedLogin.body).toMatchObject({
         success: false,
         error: {
-          code: "EMAIL_NOT_VERIFIED",
-          message: "Please verify your email before logging in",
+          code: "UNAUTHORIZED",
+          message: "Invalid credentials",
         },
       });
 

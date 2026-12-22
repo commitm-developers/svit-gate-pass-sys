@@ -53,7 +53,7 @@ describe("POST /api/v1/auth/register", () => {
     name: "Aarav Patel",
   };
 
-  it("registers a new student, requires email OTP, hashes password with bcrypt, and omits session cookie", async () => {
+  it("stores pending registration with hashed password and OTP without creating a User yet", async () => {
     const res = await request(app).post("/api/v1/auth/register").send(validStudent);
 
     expect(res.status).toBe(201);
@@ -75,14 +75,17 @@ describe("POST /api/v1/auth/register", () => {
     expect(sendOtpEmailMock.mock.calls[0][0]).toBe("student01@svit.edu.in");
     expect(sendOtpEmailMock.mock.calls[0][1]).toMatch(/^\d{6}$/);
 
-    const stored = await User.findOne({ email: validStudent.email }).select("+passwordHash");
-    expect(stored).not.toBeNull();
-    expect(stored.role).toBe(ROLES.STUDENT);
-    expect(stored.isActive).toBe(true);
-    expect(stored.isEmailVerified).toBe(false);
-    expect(stored.passwordHash).not.toBe(validStudent.password);
-    expect(await bcrypt.compare(validStudent.password, stored.passwordHash)).toBe(true);
-    expect(await bcrypt.compare("WrongPassword1", stored.passwordHash)).toBe(false);
+    // Not saved in the main users collection until OTP is verified
+    expect(await User.findOne({ email: validStudent.email })).toBeNull();
+
+    const pending = await EmailOtp.findOne({ email: validStudent.email }).lean();
+    expect(pending).not.toBeNull();
+    expect(pending.pendingUser.role).toBe(ROLES.STUDENT);
+    expect(pending.pendingUser.passwordHash).not.toBe(validStudent.password);
+    expect(await bcrypt.compare(validStudent.password, pending.pendingUser.passwordHash)).toBe(
+      true,
+    );
+    expect(await bcrypt.compare("WrongPassword1", pending.pendingUser.passwordHash)).toBe(false);
   });
 
   it("forces student role even if a privileged role is sent in the body", async () => {
@@ -96,30 +99,53 @@ describe("POST /api/v1/auth/register", () => {
       email: validStudent.email,
     });
 
+    expect(await User.findOne({ email: validStudent.email })).toBeNull();
+    const pending = await EmailOtp.findOne({ email: validStudent.email }).lean();
+    expect(pending).not.toBeNull();
+    expect(pending.pendingUser.role).toBe(ROLES.STUDENT);
+
+    const otp = sendOtpEmailMock.mock.calls.at(-1)[1];
+    const verifyRes = await request(app)
+      .post("/api/v1/auth/email-otp/verify-otp")
+      .send({ email: validStudent.email, otp });
+    expect(verifyRes.status).toBe(200);
+
     const stored = await User.findOne({ email: validStudent.email }).lean();
     expect(stored).not.toBeNull();
     expect(stored.role).toBe(ROLES.STUDENT);
+    expect(stored.isEmailVerified).toBe(true);
+    expect(await EmailOtp.findOne({ email: validStudent.email })).toBeNull();
   });
 
-  it("blocks login until OTP is verified, then establishes an authenticated session", async () => {
+  it("rejects login and wrong OTP without creating a User, then creates User and session after valid OTP", async () => {
     const agent = request.agent(app);
 
     const registerRes = await agent.post("/api/v1/auth/register").send(validStudent);
     expect(registerRes.status).toBe(201);
+    expect(await User.findOne({ email: validStudent.email })).toBeNull();
 
     const blockedLogin = await agent.post("/api/v1/auth/login").send({
       identifier: validStudent.email,
       password: validStudent.password,
     });
-    expect(blockedLogin.status).toBe(403);
-    expect(blockedLogin.body.error.code).toBe("EMAIL_NOT_VERIFIED");
+    expect(blockedLogin.status).toBe(401);
+    expect(blockedLogin.body.error.message).toBe("Invalid credentials");
 
     const otp = sendOtpEmailMock.mock.calls.at(-1)[1];
+    const wrongOtp = otp === "000000" ? "111111" : "000000";
+    const badVerify = await agent.post("/api/v1/auth/email-otp/verify-otp").send({
+      email: validStudent.email,
+      otp: wrongOtp,
+    });
+    expect(badVerify.status).toBe(400);
+    expect(await User.findOne({ email: validStudent.email })).toBeNull();
+
     const verifyRes = await agent.post("/api/v1/auth/email-otp/verify-otp").send({
       email: validStudent.email,
       otp,
     });
     expect(verifyRes.status).toBe(200);
+    expect(await EmailOtp.findOne({ email: validStudent.email })).toBeNull();
 
     const loginRes = await agent.post("/api/v1/auth/login").send({
       identifier: validStudent.email,
@@ -151,8 +177,12 @@ describe("POST /api/v1/auth/register", () => {
     expect(profileAfterLogout.status).toBe(401);
   });
 
-  it("returns 409 when email already exists (case-insensitive)", async () => {
+  it("returns 409 when email already exists in User (case-insensitive)", async () => {
     await request(app).post("/api/v1/auth/register").send(validStudent);
+    const otp = sendOtpEmailMock.mock.calls.at(-1)[1];
+    await request(app)
+      .post("/api/v1/auth/email-otp/verify-otp")
+      .send({ email: validStudent.email, otp });
 
     const res = await request(app)
       .post("/api/v1/auth/register")
@@ -170,8 +200,12 @@ describe("POST /api/v1/auth/register", () => {
     );
   });
 
-  it("returns 409 when username already exists (case-insensitive)", async () => {
+  it("returns 409 when username already exists in User (case-insensitive)", async () => {
     await request(app).post("/api/v1/auth/register").send(validStudent);
+    const otp = sendOtpEmailMock.mock.calls.at(-1)[1];
+    await request(app)
+      .post("/api/v1/auth/email-otp/verify-otp")
+      .send({ email: validStudent.email, otp });
 
     const res = await request(app)
       .post("/api/v1/auth/register")
@@ -202,5 +236,44 @@ describe("POST /api/v1/auth/register", () => {
     expect(Array.isArray(res.body.error.details)).toBe(true);
     const paths = res.body.error.details.map((detail) => detail.path);
     expect(paths).toEqual(expect.arrayContaining(["username", "email", "password"]));
+  });
+
+  it("rejects out-of-range usernames/passwords and malformed emails before creating user or sending OTP", async () => {
+    for (const username of ["short_7", "a".repeat(16)]) {
+      registerRateLimiter.reset();
+      const res = await request(app)
+        .post("/api/v1/auth/register")
+        .send({ ...validStudent, username });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("VALIDATION_ERROR");
+    }
+
+    for (const password of ["Pass123", "Pass123456789012"]) {
+      registerRateLimiter.reset();
+      const res = await request(app)
+        .post("/api/v1/auth/register")
+        .send({ ...validStudent, password });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("VALIDATION_ERROR");
+    }
+
+    for (const email of ["abc", "abc@", "abc@domain", "abc@domain.", "a b@c.com", "test@@gmail.com"]) {
+      registerRateLimiter.reset();
+      const res = await request(app)
+        .post("/api/v1/auth/register")
+        .send({ ...validStudent, email });
+      expect(res.status, `Expected 400 for email=${email}`).toBe(400);
+      expect(res.body.error.code).toBe("VALIDATION_ERROR");
+    }
+
+    expect(await User.countDocuments()).toBe(0);
+    expect(sendOtpEmailMock).not.toHaveBeenCalled();
+
+    registerRateLimiter.reset();
+    const normalizedRes = await request(app)
+      .post("/api/v1/auth/register")
+      .send({ ...validStudent, email: "  STUDENT01@SVIT.EDU.IN  " });
+    expect(normalizedRes.status).toBe(201);
+    expect(normalizedRes.body.data.email).toBe("student01@svit.edu.in");
   });
 });

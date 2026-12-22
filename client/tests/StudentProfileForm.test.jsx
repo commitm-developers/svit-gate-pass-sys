@@ -159,6 +159,18 @@ describe("profileValidation utilities", () => {
       parentPhone: "Parent phone must be different from student phone.",
     });
 
+    for (const invalidPhone of ["123456789", "12345678901", "+919876543210", "98765abcde"]) {
+      expect(
+        validateProfileStep("contact", {
+          phone: invalidPhone,
+          parentName: "Ramesh Rao",
+          parentPhone: "9876543211",
+        }),
+      ).toEqual({
+        phone: "Phone number must be exactly 10 digits.",
+      });
+    }
+
     expect(
       buildStepPayload("personal", {
         fullName: " Asha Rao ",
@@ -351,6 +363,11 @@ describe("StudentProfileForm", () => {
     const pdfFile = new File(["%PDF-1.4"], "hostel.pdf", { type: "application/pdf" });
     fireEvent.change(fileInput, { target: { files: [pdfFile] } });
 
+    // Not uploaded until the user clicks Save & continue.
+    expect(profileApi.uploadHostelCertificate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+
     await waitFor(() => {
       expect(profileApi.uploadHostelCertificate).toHaveBeenCalledWith(
         pdfFile,
@@ -363,5 +380,33 @@ describe("StudentProfileForm", () => {
       "href",
       "/student/passes/new",
     );
+  });
+
+  it("clears old live photo on retake and requires a photo before saving documents", async () => {
+    Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }),
+      },
+      configurable: true,
+    });
+    HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue();
+
+    profileApi.getProfile.mockResolvedValue({ profile: COMPLETE_PROFILE });
+    renderForm();
+    await screen.findByLabelText(/full name/i);
+
+    fireEvent.click(screen.getByRole("button", { name: /4.*documents/i }));
+    expect(await screen.findByAltText(/saved student photo/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /retake live photo/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByAltText(/saved student photo/i)).not.toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+    expect(await screen.findByText(/please capture a live photo before saving/i)).toBeInTheDocument();
+    expect(profileApi.uploadLivePhoto).not.toHaveBeenCalled();
   });
 });

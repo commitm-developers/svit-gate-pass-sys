@@ -97,12 +97,8 @@ describe("RegisterForm", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /create account/i }));
 
-    expect(
-      screen.getByText(
-        "Username may only contain letters, numbers, dots, underscores, and hyphens",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Please provide a valid email address")).toBeInTheDocument();
+    expect(screen.getByText("Username may only contain letters, numbers, and underscores")).toBeInTheDocument();
+    expect(screen.getByText("Please enter a valid email address")).toBeInTheDocument();
     expect(
       screen.getByText("Password must contain at least one letter and one number"),
     ).toBeInTheDocument();
@@ -113,6 +109,24 @@ describe("RegisterForm", () => {
       target: { value: "onlyletters" },
     });
     expect(screen.queryByText("Passwords do not match")).not.toBeInTheDocument();
+  });
+
+  it("shows exact range errors for username and password outside 8-15 characters", () => {
+    useAuth.mockReturnValue({ signUp: vi.fn() });
+
+    renderRegister();
+    fillForm({
+      username: "short_7",
+      email: "abc@domain.",
+      password: "Pass123",
+      confirmPassword: "Pass123",
+    });
+    fireEvent.click(screen.getByRole("button", { name: /create account/i }));
+
+    expect(screen.getByText("Username must be 8–15 characters")).toBeInTheDocument();
+    expect(screen.getByText("Please enter a valid email address")).toBeInTheDocument();
+    expect(screen.getByText("Password must be 8–15 characters")).toBeInTheDocument();
+    expect(registerUser).not.toHaveBeenCalled();
   });
 
   it("submits normalized registration fields and redirects to /verify-email on success", async () => {

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { env } from "../../config/env.js";
 import { ERROR_CODES } from "../../constants/errorCodes.js";
+import { ROLES } from "../../constants/roles.js";
 import { AppError } from "../../utils/AppError.js";
 import { User } from "../auth/user.model.js";
 import { sendOtpEmail } from "./emailOtp.mailer.js";
@@ -32,9 +33,10 @@ function normalizeEmail(email) {
 
 /**
  * Generates, hashes, stores, and emails a 6-digit OTP for the given address.
- * Intended to be called directly during registration or after verifying cooldown.
+ * When `pendingUser` is supplied (during registration), the hashed signup payload
+ * is stored temporarily until the OTP is verified — no `User` document is created yet.
  */
-export async function sendOtp(rawEmail, { now = Date.now(), emailOptions } = {}) {
+export async function sendOtp(rawEmail, { pendingUser, now = Date.now(), emailOptions } = {}) {
   const email = normalizeEmail(rawEmail);
   const otp = generateOtp();
   const otpHash = hashOtp(otp);
@@ -42,16 +44,17 @@ export async function sendOtp(rawEmail, { now = Date.now(), emailOptions } = {})
   const expiresAt = new Date(now + expiryMinutes * 60 * 1000);
   const lastSentAt = new Date(now);
 
+  const updateFields = {
+    otpHash,
+    attempts: 0,
+    expiresAt,
+    lastSentAt,
+    ...(pendingUser !== undefined ? { pendingUser } : {}),
+  };
+
   await EmailOtp.findOneAndUpdate(
     { email },
-    {
-      $set: {
-        otpHash,
-        attempts: 0,
-        expiresAt,
-        lastSentAt,
-      },
-    },
+    { $set: updateFields },
     { upsert: true, returnDocument: "after" },
   );
 
@@ -65,24 +68,29 @@ export async function sendOtp(rawEmail, { now = Date.now(), emailOptions } = {})
 
 /**
  * Public resend endpoint handler.
+ * Works for pending registrations (not yet in `User`) as well as legacy unverified users.
  * Avoids revealing whether an account exists, and enforces a per-email resend cooldown.
  */
 export async function requestOtp(rawEmail, { now = Date.now(), emailOptions } = {}) {
   const email = normalizeEmail(rawEmail);
-  const user = await User.findOne({ email }).select("email isEmailVerified").lean();
+  const [user, existing] = await Promise.all([
+    User.findOne({ email }).select("email isEmailVerified").lean(),
+    EmailOtp.findOne({ email }).select("lastSentAt pendingUser").lean(),
+  ]);
 
-  if (!user || user.isEmailVerified) {
+  if (user?.isEmailVerified) {
     return { message: GENERIC_RESEND_MESSAGE };
   }
 
-  const existing = await EmailOtp.findOne({ email }).select("lastSentAt").lean();
+  const hasPendingSignup = Boolean(existing?.pendingUser);
+  const hasUnverifiedUser = Boolean(user && !user.isEmailVerified);
+  if (!hasPendingSignup && !hasUnverifiedUser) {
+    return { message: GENERIC_RESEND_MESSAGE };
+  }
+
   const cooldownMs = env.emailOtp.resendCooldownSeconds * 1000;
   if (existing?.lastSentAt && now - new Date(existing.lastSentAt).getTime() < cooldownMs) {
-    throw new AppError(
-      429,
-      ERROR_CODES.RATE_LIMITED,
-      "Please wait before requesting another OTP.",
-    );
+    throw new AppError(429, ERROR_CODES.RATE_LIMITED, "Please wait before requesting another OTP.");
   }
 
   await sendOtp(email, { now, emailOptions });
@@ -91,6 +99,7 @@ export async function requestOtp(rawEmail, { now = Date.now(), emailOptions } = 
 
 /**
  * Verifies a 6-digit OTP against its stored SHA-256 hash, enforcing expiry and max attempts.
+ * Creates the actual `User` document ONLY once the OTP is verified.
  */
 export async function verifyOtp({ email: rawEmail, otp }, { now = Date.now() } = {}) {
   const email = normalizeEmail(rawEmail);
@@ -131,7 +140,47 @@ export async function verifyOtp({ email: rawEmail, otp }, { now = Date.now() } =
     throw new AppError(400, ERROR_CODES.INVALID_VALUE, "Invalid OTP. Please try again.");
   }
 
-  await User.updateOne({ email }, { $set: { isEmailVerified: true } });
+  if (record.pendingUser) {
+    const { username, name, passwordHash } = record.pendingUser;
+    const existing = await User.findOne({ $or: [{ email }, { username }] })
+      .select("email username")
+      .lean();
+
+    if (existing) {
+      await EmailOtp.deleteOne({ _id: record._id });
+      if (existing.email === email) {
+        throw new AppError(409, ERROR_CODES.DUPLICATE_VALUE, "Email already exists", [
+          { path: "email", message: "Email already exists" },
+        ]);
+      }
+      throw new AppError(409, ERROR_CODES.DUPLICATE_VALUE, "Username already exists", [
+        { path: "username", message: "Username already exists" },
+      ]);
+    }
+
+    try {
+      await User.create({
+        username,
+        email,
+        name: name || "",
+        passwordHash,
+        role: ROLES.STUDENT,
+        isActive: true,
+        isEmailVerified: true,
+      });
+    } catch (error) {
+      await EmailOtp.deleteOne({ _id: record._id });
+      if (error?.code === 11000) {
+        const field = error?.keyPattern?.email ? "email" : "username";
+        const message = field === "email" ? "Email already exists" : "Username already exists";
+        throw new AppError(409, ERROR_CODES.DUPLICATE_VALUE, message, [{ path: field, message }]);
+      }
+      throw error;
+    }
+  } else {
+    await User.updateOne({ email }, { $set: { isEmailVerified: true } });
+  }
+
   await EmailOtp.deleteOne({ _id: record._id });
 
   return {

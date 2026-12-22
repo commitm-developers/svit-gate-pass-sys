@@ -102,4 +102,24 @@ describe("CameraCapture", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/still starting/i);
     expect(onCapture).not.toHaveBeenCalled();
   });
+
+  it("attaches stream to video element when retaking an existing saved photo", async () => {
+    const stopTrack = vi.fn();
+    const fakeStream = { getTracks: () => [{ stop: stopTrack }] };
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: { getUserMedia: vi.fn().mockResolvedValue(fakeStream) },
+      configurable: true,
+    });
+
+    render(<CameraCapture existingPhotoUrl="https://example.com/saved-photo.png" />);
+    expect(screen.getByAltText(/saved student photo/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /retake live photo/i }));
+
+    await waitFor(() => {
+      const video = screen.getByLabelText(/camera preview/i);
+      expect(video.srcObject).toBe(fakeStream);
+    });
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalled();
+  });
 });
