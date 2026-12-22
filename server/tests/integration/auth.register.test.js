@@ -1,14 +1,21 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from "vitest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import bcrypt from "bcrypt";
-import jwt from "jsonwebtoken";
 import request from "supertest";
+
+const sendOtpEmailMock = vi.hoisted(() => vi.fn().mockResolvedValue({ messageId: "mock-otp-id" }));
+
+vi.mock("../../src/modules/email-otp/emailOtp.mailer.js", () => ({
+  sendOtpEmail: sendOtpEmailMock,
+}));
+
 import app from "../../src/app.js";
 import { connectDatabase, disconnectDatabase } from "../../src/config/database.js";
-import { env } from "../../src/config/env.js";
-import { AUTH_COOKIE_NAME, JWT_ALGORITHM } from "../../src/modules/auth/auth.service.js";
+import { AUTH_COOKIE_NAME } from "../../src/modules/auth/auth.service.js";
 import { User } from "../../src/modules/auth/user.model.js";
+import { EmailOtp } from "../../src/modules/email-otp/emailOtp.model.js";
 import { registerRateLimiter } from "../../src/modules/auth/auth.rateLimit.js";
+import { sendOtpRateLimiter, verifyOtpRateLimiter } from "../../src/modules/email-otp/emailOtp.rateLimit.js";
 import { ROLES } from "../../src/constants/roles.js";
 
 describe("POST /api/v1/auth/register", () => {
@@ -21,11 +28,15 @@ describe("POST /api/v1/auth/register", () => {
   }, 180_000);
 
   beforeEach(() => {
+    sendOtpEmailMock.mockClear();
     registerRateLimiter.reset();
+    sendOtpRateLimiter.reset();
+    verifyOtpRateLimiter.reset();
   });
 
   afterEach(async () => {
     await User.deleteMany({});
+    await EmailOtp.deleteMany({});
   });
 
   afterAll(async () => {
@@ -42,33 +53,33 @@ describe("POST /api/v1/auth/register", () => {
     name: "Aarav Patel",
   };
 
-  it("registers a new student, hashes password with bcrypt, and omits passwordHash", async () => {
+  it("registers a new student, requires email OTP, hashes password with bcrypt, and omits session cookie", async () => {
     const res = await request(app).post("/api/v1/auth/register").send(validStudent);
 
     expect(res.status).toBe(201);
-    expect(res.body.success).toBe(true);
-    expect(res.body.data.user).toMatchObject({
-      username: "student_01",
-      email: "student01@svit.edu.in",
-      name: "Aarav Patel",
-      role: ROLES.STUDENT,
-      isActive: true,
+    expect(res.body).toEqual({
+      success: true,
+      data: {
+        requiresEmailVerification: true,
+        email: "student01@svit.edu.in",
+      },
     });
-    expect(res.body.data.user.id).toBeTypeOf("string");
-    expect(res.body.data.user.password).toBeUndefined();
-    expect(res.body.data.user.passwordHash).toBeUndefined();
-    expect(res.body.data.user.tokenVersion).toBeUndefined();
+    expect(res.body.data.user).toBeUndefined();
     expect(res.body.data.token).toBeUndefined();
     expect(res.body.token).toBeUndefined();
 
     const setCookie = (res.headers["set-cookie"] || []).join("; ");
-    expect(setCookie).toContain(`${AUTH_COOKIE_NAME}=`);
-    expect(setCookie).toMatch(/HttpOnly/i);
-    expect(setCookie).toMatch(/Path=\//i);
-    expect(setCookie).toMatch(/SameSite=Lax/i);
+    expect(setCookie).not.toContain(`${AUTH_COOKIE_NAME}=`);
 
-    const stored = await User.findById(res.body.data.user.id).select("+passwordHash");
+    expect(sendOtpEmailMock).toHaveBeenCalledTimes(1);
+    expect(sendOtpEmailMock.mock.calls[0][0]).toBe("student01@svit.edu.in");
+    expect(sendOtpEmailMock.mock.calls[0][1]).toMatch(/^\d{6}$/);
+
+    const stored = await User.findOne({ email: validStudent.email }).select("+passwordHash");
     expect(stored).not.toBeNull();
+    expect(stored.role).toBe(ROLES.STUDENT);
+    expect(stored.isActive).toBe(true);
+    expect(stored.isEmailVerified).toBe(false);
     expect(stored.passwordHash).not.toBe(validStudent.password);
     expect(await bcrypt.compare(validStudent.password, stored.passwordHash)).toBe(true);
     expect(await bcrypt.compare("WrongPassword1", stored.passwordHash)).toBe(false);
@@ -80,19 +91,41 @@ describe("POST /api/v1/auth/register", () => {
       .send({ ...validStudent, role: ROLES.ADMIN });
 
     expect(res.status).toBe(201);
-    expect(res.body.data.user.role).toBe(ROLES.STUDENT);
+    expect(res.body.data).toEqual({
+      requiresEmailVerification: true,
+      email: validStudent.email,
+    });
 
-    const rawCookie = (res.headers["set-cookie"] || [])[0] || "";
-    const token = rawCookie.split(";")[0].split("=")[1];
-    const decoded = jwt.verify(token, env.jwtSecret, { algorithms: [JWT_ALGORITHM] });
-    expect(decoded.role).toBe(ROLES.STUDENT);
+    const stored = await User.findOne({ email: validStudent.email }).lean();
+    expect(stored).not.toBeNull();
+    expect(stored.role).toBe(ROLES.STUDENT);
   });
 
-  it("establishes an authenticated session immediately after registration", async () => {
+  it("blocks login until OTP is verified, then establishes an authenticated session", async () => {
     const agent = request.agent(app);
 
     const registerRes = await agent.post("/api/v1/auth/register").send(validStudent);
     expect(registerRes.status).toBe(201);
+
+    const blockedLogin = await agent.post("/api/v1/auth/login").send({
+      identifier: validStudent.email,
+      password: validStudent.password,
+    });
+    expect(blockedLogin.status).toBe(403);
+    expect(blockedLogin.body.error.code).toBe("EMAIL_NOT_VERIFIED");
+
+    const otp = sendOtpEmailMock.mock.calls.at(-1)[1];
+    const verifyRes = await agent.post("/api/v1/auth/email-otp/verify-otp").send({
+      email: validStudent.email,
+      otp,
+    });
+    expect(verifyRes.status).toBe(200);
+
+    const loginRes = await agent.post("/api/v1/auth/login").send({
+      identifier: validStudent.email,
+      password: validStudent.password,
+    });
+    expect(loginRes.status).toBe(200);
 
     const meRes = await agent.get("/api/v1/auth/me");
     expect(meRes.status).toBe(200);
@@ -101,6 +134,7 @@ describe("POST /api/v1/auth/register", () => {
       username: "student_01",
       email: "student01@svit.edu.in",
       role: ROLES.STUDENT,
+      isEmailVerified: true,
     });
 
     const profileRes = await agent.get("/api/v1/profile");

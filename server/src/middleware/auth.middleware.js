@@ -61,6 +61,12 @@ export async function authenticate(req, _res, next) {
       );
     }
 
+    const tokenVersion = decoded.tokenVersion ?? 0;
+    const userTokenVersion = user.tokenVersion ?? 0;
+    if (tokenVersion !== userTokenVersion) {
+      return next(new AppError(401, ERROR_CODES.UNAUTHORIZED, "Session has been revoked"));
+    }
+
     if (env.enableEmailOtp && !user.isEmailVerified) {
       return next(
         new AppError(
@@ -69,12 +75,6 @@ export async function authenticate(req, _res, next) {
           "Please verify your email before logging in",
         ),
       );
-    }
-
-    const tokenVersion = decoded.tokenVersion ?? 0;
-    const userTokenVersion = user.tokenVersion ?? 0;
-    if (tokenVersion !== userTokenVersion) {
-      return next(new AppError(401, ERROR_CODES.UNAUTHORIZED, "Session has been revoked"));
     }
 
     req.user = user.toJSON();

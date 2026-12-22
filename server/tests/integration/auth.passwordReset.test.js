@@ -48,6 +48,7 @@ describe("POST /api/v1/auth/forgot-password and /reset-password", () => {
       name: "Aarav Patel",
       role: ROLES.STUDENT,
       isActive: true,
+      isEmailVerified: true,
       ...overrides,
     });
   }

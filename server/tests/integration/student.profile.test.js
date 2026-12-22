@@ -42,6 +42,7 @@ describe("Student profile API (/api/v1/profile)", () => {
       name: "Aarav Patel",
       role: ROLES.STUDENT,
       isActive: true,
+      isEmailVerified: true,
       ...overrides,
     });
 
