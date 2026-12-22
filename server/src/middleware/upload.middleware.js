@@ -148,3 +148,8 @@ export const uploadCertificate = createUploadMiddleware({
   fieldName: "certificate",
   preset: "certificate",
 });
+
+export const uploadFeeReceipt = createUploadMiddleware({
+  fieldName: "receipt",
+  preset: "certificate",
+});
