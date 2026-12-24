@@ -57,6 +57,9 @@ export default function LandingCtaFooter({ dashboardRoute = null }) {
           </Link>
 
           <nav className="lp-footer-links" aria-label="Footer">
+            <Link to="/contact" target="_blank" rel="noopener noreferrer">
+              Contact Us
+            </Link>
             <Link to={ROUTES.LOGIN}>Sign in</Link>
             <Link to={ROUTES.REGISTER}>Register</Link>
           </nav>
