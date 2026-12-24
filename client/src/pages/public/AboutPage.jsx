@@ -10,7 +10,7 @@ import LandingRolePortals from "../../features/landing/components/LandingRolePor
 import { getHomeRoute } from "../../utils/routeForRole.js";
 
 // Enable the contact link after registering /contact in the router.
-const CONTACT_READY = false;
+const CONTACT_READY = true;
 
 const team = {
   name: "Commit-m Developers",
