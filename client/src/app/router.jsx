@@ -46,6 +46,7 @@ export const router = createBrowserRouter([
   { path: ROUTES.HOME, element: withSuspense(<LandingPage />) },
   { path: "/about", element: withSuspense(<AboutPage />) },
   { path: "/contact", element: withSuspense(<ContactPage />) },
+
   {
     element: <PublicLayout />,
     children: [
