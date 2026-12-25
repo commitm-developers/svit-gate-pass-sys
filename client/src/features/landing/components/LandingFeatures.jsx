@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { Activity, QrCode, ScanLine } from "lucide-react";
+import { Link } from "react-router-dom";
 
 const EASE = [0.22, 1, 0.36, 1];
 
@@ -70,6 +71,16 @@ export default function LandingFeatures() {
               </motion.article>
             );
           })}
+        </div>
+        <div className="mt-10 flex justify-center">
+          <Link
+            to="/features"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="lp-btn lp-btn-primary lp-btn-lg"
+          >
+            Explore All Features
+          </Link>
         </div>
       </div>
     </section>
