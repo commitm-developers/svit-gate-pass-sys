@@ -9,6 +9,7 @@ import { ROLES } from "../constants/roles.js";
 import { ROUTES } from "../constants/routes.js";
 
 const LandingPage = lazy(() => import("../pages/public/LandingPage.jsx"));
+const FeaturesPage = lazy(() => import("../pages/public/FeaturesPage.jsx"));
 const LoginPage = lazy(() => import("../pages/public/LoginPage.jsx"));
 const RegisterPage = lazy(() => import("../pages/public/RegisterPage.jsx"));
 const ForgotPasswordPage = lazy(() => import("../pages/public/ForgotPasswordPage.jsx"));
@@ -42,6 +43,7 @@ function withSuspense(element) {
 
 export const router = createBrowserRouter([
   { path: ROUTES.HOME, element: withSuspense(<LandingPage />) },
+  { path: "/features", element: withSuspense(<FeaturesPage />) },
   {
     element: <PublicLayout />,
     children: [
