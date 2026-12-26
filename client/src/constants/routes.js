@@ -1,4 +1,5 @@
 export const ROUTES = Object.freeze({
+  HOME: "/",
   LOGIN: "/login",
   REGISTER: "/register",
   FORGOT_PASSWORD: "/forgot-password",
@@ -12,6 +13,7 @@ export const ROUTES = Object.freeze({
   SCANNER: "/security/scanner",
   SECURITY_PROFILE: "/security/profile",
   ADMIN: "/admin",
+  ADMIN_PROFILE: "/admin/profile",
   STUDENTS: "/admin/students",
   SECURITY_STAFF: "/admin/security-staff",
 });

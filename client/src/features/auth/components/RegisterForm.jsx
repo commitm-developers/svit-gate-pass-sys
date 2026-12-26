@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AlertCircle } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { ROUTES } from "../../../constants/routes.js";
@@ -97,7 +98,7 @@ function extractServerErrors(error) {
   };
 }
 
-export default function RegisterForm() {
+export default function RegisterForm({ onSigningUpChange } = {}) {
   const { signUp } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({
@@ -133,6 +134,7 @@ export default function RegisterForm() {
     setFieldErrors({});
     setServerError("");
     setIsSubmitting(true);
+    onSigningUpChange?.(true);
     try {
       await signUp({
         name: form.name.trim(),
@@ -142,6 +144,7 @@ export default function RegisterForm() {
       });
       navigate(ROUTES.PROFILE, { replace: true });
     } catch (error) {
+      onSigningUpChange?.(false);
       const { message, fieldErrors: serverFieldErrors } = extractServerErrors(error);
       if (Object.keys(serverFieldErrors).length > 0) {
         setFieldErrors(serverFieldErrors);
@@ -156,8 +159,9 @@ export default function RegisterForm() {
   return (
     <form className="form-stack" onSubmit={handleSubmit} noValidate>
       {serverError ? (
-        <div className="error-state" role="alert">
-          {serverError}
+        <div className="error-state error-banner" role="alert">
+          <AlertCircle size={18} aria-hidden="true" />
+          <span>{serverError}</span>
         </div>
       ) : null}
       <Input

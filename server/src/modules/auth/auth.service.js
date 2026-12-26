@@ -10,6 +10,18 @@ import { User } from "./user.model.js";
 
 export const BCRYPT_SALT_ROUNDS = 10;
 export const AUTH_COOKIE_NAME = "token";
+export const JWT_ALGORITHM = "HS256";
+
+let dummyPasswordHashPromise;
+function getDummyPasswordHash() {
+  if (!dummyPasswordHashPromise) {
+    dummyPasswordHashPromise = bcrypt.hash(
+      crypto.randomBytes(24).toString("hex"),
+      BCRYPT_SALT_ROUNDS,
+    );
+  }
+  return dummyPasswordHashPromise;
+}
 
 const DURATION_MULTIPLIERS_MS = Object.freeze({
   s: 1000,
@@ -48,6 +60,16 @@ export function clearAuthCookie(res) {
   res.clearCookie(AUTH_COOKIE_NAME, options);
 }
 
+export function issueSession(user) {
+  const tokenVersion = user.tokenVersion ?? 0;
+  const token = jwt.sign({ sub: user.id, role: user.role, tokenVersion }, env.jwtSecret, {
+    algorithm: JWT_ALGORITHM,
+    expiresIn: env.jwtExpiresIn,
+  });
+
+  return { user: user.toJSON(), token };
+}
+
 export async function registerStudent({ username, email, password, name }) {
   const existing = await User.findOne({ $or: [{ email }, { username }] })
     .select("email username")
@@ -75,7 +97,7 @@ export async function registerStudent({ username, email, password, name }) {
     role: ROLES.STUDENT,
   });
 
-  return user.toJSON();
+  return issueSession(user);
 }
 
 export async function loginUser({ identifier, password }) {
@@ -84,6 +106,7 @@ export async function loginUser({ identifier, password }) {
   }).select("+passwordHash");
 
   if (!user) {
+    await bcrypt.compare(password, await getDummyPasswordHash());
     throw new AppError(401, ERROR_CODES.UNAUTHORIZED, "Invalid credentials");
   }
 
@@ -100,18 +123,13 @@ export async function loginUser({ identifier, password }) {
     );
   }
 
-  const tokenVersion = user.tokenVersion ?? 0;
-  const token = jwt.sign({ sub: user.id, role: user.role, tokenVersion }, env.jwtSecret, {
-    expiresIn: env.jwtExpiresIn,
-  });
-
-  return { user: user.toJSON(), token };
+  return issueSession(user);
 }
 
 export async function revokeSessionsForToken(token) {
   if (!token || typeof token !== "string") return;
   try {
-    const decoded = jwt.verify(token, env.jwtSecret);
+    const decoded = jwt.verify(token, env.jwtSecret, { algorithms: [JWT_ALGORITHM] });
     if (!decoded?.sub) return;
     const tokenVersion = decoded.tokenVersion ?? 0;
     await User.findOneAndUpdate(

@@ -1,17 +1,21 @@
-import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import Navbar from "./Navbar.jsx";
 import Sidebar from "./Sidebar.jsx";
 
+/**
+ * Authenticated application shell with slim glass top bar, floating glass sidebar on desktop,
+ * and glass bottom tab bar on mobile.
+ */
 export default function AppLayout() {
-  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className="app-shell">
-      <Navbar onMenuClick={() => setMenuOpen((open) => !open)} />
+      <Navbar />
       <div className="app-body">
-        <Sidebar open={menuOpen} onNavigate={() => setMenuOpen(false)} />
+        <Sidebar />
         <main className="main-content">
-          <Outlet />
+          <div className="main-content-inner">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

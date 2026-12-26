@@ -6,7 +6,10 @@ import app from "../../src/app.js";
 import { connectDatabase, disconnectDatabase } from "../../src/config/database.js";
 import { ROLES } from "../../src/constants/roles.js";
 import { BCRYPT_SALT_ROUNDS } from "../../src/modules/auth/auth.service.js";
-import { forgotPasswordRateLimiter } from "../../src/modules/auth/auth.rateLimit.js";
+import {
+  forgotPasswordRateLimiter,
+  resetPasswordRateLimiter,
+} from "../../src/modules/auth/auth.rateLimit.js";
 import { User } from "../../src/modules/auth/user.model.js";
 import * as emailService from "../../src/services/email.service.js";
 
@@ -21,6 +24,7 @@ describe("POST /api/v1/auth/forgot-password and /reset-password", () => {
 
   beforeEach(() => {
     forgotPasswordRateLimiter.reset();
+    resetPasswordRateLimiter.reset();
     vi.restoreAllMocks();
   });
 
@@ -92,6 +96,7 @@ describe("POST /api/v1/auth/forgot-password and /reset-password", () => {
 
     expect(resetRes.status).toBe(200);
     expect(resetRes.body.success).toBe(true);
+    expect(resetRes.headers["set-cookie"]?.[0]).toMatch(/Expires=Thu, 01 Jan 1970/);
 
     // Single-use: second attempt with the same token must fail
     const reuseRes = await request(app)

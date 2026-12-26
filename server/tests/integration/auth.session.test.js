@@ -1,12 +1,18 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from "vitest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 import request from "supertest";
 import app from "../../src/app.js";
 import { connectDatabase, disconnectDatabase } from "../../src/config/database.js";
+import { env } from "../../src/config/env.js";
 import { ERROR_CODES } from "../../src/constants/errorCodes.js";
 import { ROLES } from "../../src/constants/roles.js";
-import { BCRYPT_SALT_ROUNDS } from "../../src/modules/auth/auth.service.js";
+import {
+  AUTH_COOKIE_NAME,
+  BCRYPT_SALT_ROUNDS,
+  JWT_ALGORITHM,
+} from "../../src/modules/auth/auth.service.js";
 import { loginRateLimiter } from "../../src/modules/auth/auth.rateLimit.js";
 import { User } from "../../src/modules/auth/user.model.js";
 
@@ -97,5 +103,26 @@ describe("Auth session endpoints", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
+  });
+
+  it("rejects expired auth tokens on protected endpoints", async () => {
+    const student = await createStudent();
+    const expiredToken = jwt.sign(
+      { sub: student.id, role: student.role, tokenVersion: 0 },
+      env.jwtSecret,
+      { algorithm: JWT_ALGORITHM, expiresIn: -10 },
+    );
+
+    const meRes = await request(app)
+      .get("/api/v1/auth/me")
+      .set("Cookie", `${AUTH_COOKIE_NAME}=${expiredToken}`);
+    expect(meRes.status).toBe(401);
+    expect(meRes.body.error.code).toBe(ERROR_CODES.TOKEN_EXPIRED);
+
+    const profileRes = await request(app)
+      .get("/api/v1/profile")
+      .set("Cookie", `${AUTH_COOKIE_NAME}=${expiredToken}`);
+    expect(profileRes.status).toBe(401);
+    expect(profileRes.body.error.code).toBe(ERROR_CODES.TOKEN_EXPIRED);
   });
 });

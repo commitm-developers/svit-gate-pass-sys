@@ -11,6 +11,7 @@ import { useAuth } from "../src/features/auth/hooks/useAuth.js";
 vi.mock("../src/features/gatepass/api.js", () => ({
   createPass: vi.fn(),
   getPasses: vi.fn(),
+  getPassById: vi.fn(),
 }));
 
 vi.mock("../src/features/profile/hooks/useProfile.js", () => ({
@@ -173,5 +174,23 @@ describe("PassForm", () => {
       "/student/profile",
     );
     expect(screen.getByRole("button", { name: /create gate pass/i })).toBeDisabled();
+  });
+
+  it("includes destination in the createPass payload when filled", async () => {
+    createPass.mockResolvedValue({ pass: { id: "p1", passNumber: "GP-2612-0001" } });
+    renderForm({ onSuccess: vi.fn() });
+
+    fireEvent.change(screen.getByLabelText(/destination/i), {
+      target: { value: "  College Bus Stand  " },
+    });
+    fillTimes(new Date(Date.now() + HOUR_MS), new Date(Date.now() + 3 * HOUR_MS));
+    fireEvent.click(screen.getByRole("button", { name: /create gate pass/i }));
+
+    await waitFor(() => {
+      expect(createPass).toHaveBeenCalled();
+    });
+    expect(createPass.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ destination: "College Bus Stand" }),
+    );
   });
 });

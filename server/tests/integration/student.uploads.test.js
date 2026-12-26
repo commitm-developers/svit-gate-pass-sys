@@ -10,7 +10,11 @@ import { ROLES } from "../../src/constants/roles.js";
 import { AUTH_COOKIE_NAME } from "../../src/modules/auth/auth.service.js";
 import { User } from "../../src/modules/auth/user.model.js";
 import { StudentProfile } from "../../src/modules/students/studentProfile.model.js";
-import { getSignedFileUrl, uploadPrivateFile } from "../../src/services/upload.service.js";
+import {
+  getSignedFileUrl,
+  uploadPrivateFile,
+  deletePrivateFile,
+} from "../../src/services/upload.service.js";
 
 vi.mock("../../src/services/upload.service.js", () => ({
   uploadPrivateFile: vi.fn(async (file) => ({
@@ -24,7 +28,11 @@ vi.mock("../../src/services/upload.service.js", () => ({
     (key, { resourceType, format }) =>
       `https://signed.example/${key}?type=${resourceType}&format=${format}`,
   ),
+  deletePrivateFile: vi.fn(async () => ({ result: "ok" })),
 }));
+
+const VALID_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const VALID_PDF = Buffer.from("%PDF-1.4\n");
 
 describe("Student profile photo/certificate uploads", () => {
   let mongoServer;
@@ -74,7 +82,7 @@ describe("Student profile photo/certificate uploads", () => {
   }
 
   it("returns 401 without a session and 403 for non-students", async () => {
-    const png = Buffer.from("fake-png");
+    const png = VALID_PNG;
 
     const unauth = await attachFile(
       request(app).post("/api/v1/profile/photo"),
@@ -103,7 +111,7 @@ describe("Student profile photo/certificate uploads", () => {
     const res = await attachFile(
       request(app).post("/api/v1/profile/photo").set("Cookie", student.cookie),
       "photo",
-      Buffer.from("fake-png"),
+      VALID_PNG,
       "live.png",
       "image/png",
     );
@@ -179,7 +187,7 @@ describe("Student profile photo/certificate uploads", () => {
     const res = await attachFile(
       request(app).post("/api/v1/profile/certificate").set("Cookie", student.cookie),
       "certificate",
-      Buffer.from("fake-pdf"),
+      VALID_PDF,
       "hostel.pdf",
       "application/pdf",
     );
@@ -242,14 +250,14 @@ describe("Student profile photo/certificate uploads", () => {
     await attachFile(
       request(app).post("/api/v1/profile/photo").set("Cookie", student.cookie),
       "photo",
-      Buffer.from("fake-png"),
+      VALID_PNG,
       "live.png",
       "image/png",
     );
     await attachFile(
       request(app).post("/api/v1/profile/certificate").set("Cookie", student.cookie),
       "certificate",
-      Buffer.from("fake-pdf"),
+      VALID_PDF,
       "hostel.pdf",
       "application/pdf",
     );
@@ -258,5 +266,30 @@ describe("Student profile photo/certificate uploads", () => {
     expect(profileRes.status).toBe(200);
     expect(profileRes.body.data.profile.isComplete).toBe(true);
     expect(profileRes.body.data.profile.missingFields).toEqual([]);
+  });
+
+  it("deletes the previous certificate from storage and updates the URL when re-uploading", async () => {
+    const { cookie } = await createUserCookie();
+
+    await request(app)
+      .post("/api/v1/profile/certificate")
+      .set("Cookie", cookie)
+      .attach("certificate", Buffer.from("%PDF-1.4 old"), {
+        filename: "old-cert.pdf",
+        contentType: "application/pdf",
+      });
+
+    const res = await request(app)
+      .post("/api/v1/profile/certificate")
+      .set("Cookie", cookie)
+      .attach("certificate", VALID_PNG, {
+        filename: "new-cert.png",
+        contentType: "image/png",
+      });
+
+    expect(res.status).toBe(200);
+    expect(deletePrivateFile).toHaveBeenCalledWith("keys/old-cert.pdf", { resourceType: "raw" });
+    expect(res.body.data.profile.hostelCertificate.publicId).toBe("keys/new-cert.png");
+    expect(res.body.data.profile.hostelCertificate.url).toContain("keys/new-cert.png");
   });
 });

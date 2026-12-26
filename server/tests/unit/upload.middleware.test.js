@@ -7,10 +7,20 @@ import {
   MAX_UPLOAD_SIZE_BYTES,
   UPLOAD_PRESETS,
   createUploadMiddleware,
+  hasValidFileSignature,
   isAllowedFile,
   uploadCertificate,
   uploadPhoto,
 } from "../../src/middleware/upload.middleware.js";
+
+const VALID_JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+const VALID_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const VALID_WEBP = Buffer.concat([
+  Buffer.from("RIFF", "ascii"),
+  Buffer.from([0x24, 0x00, 0x00, 0x00]),
+  Buffer.from("WEBP", "ascii"),
+]);
+const VALID_PDF = Buffer.from("%PDF-1.4\n");
 
 function buildTestApp(middleware, fieldName) {
   const app = express();
@@ -48,7 +58,7 @@ describe("isAllowedFile", () => {
 describe("upload middleware", () => {
   it("accepts a valid image on uploadPhoto", async () => {
     const { app } = buildTestApp(uploadPhoto, "photo");
-    const res = await request(app).post("/upload").attach("photo", Buffer.from("fake-jpeg-bytes"), {
+    const res = await request(app).post("/upload").attach("photo", VALID_JPEG, {
       filename: "avatar.jpg",
       contentType: "image/jpeg",
     });
@@ -58,9 +68,32 @@ describe("upload middleware", () => {
     expect(res.body.data.originalname).toBe("avatar.jpg");
   });
 
+  it("rejects spoofed files whose bytes do not match the declared MIME type", async () => {
+    const { app } = buildTestApp(uploadPhoto, "photo");
+    const res = await request(app)
+      .post("/upload")
+      .attach("photo", Buffer.from("<html><script>alert(1)</script></html>"), {
+        filename: "avatar.jpg",
+        contentType: "image/jpeg",
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe(ERROR_CODES.INVALID_FILE_TYPE);
+  });
+
+  it("validates file signatures for JPEG, PNG, WebP, and PDF", () => {
+    expect(hasValidFileSignature(VALID_JPEG, "image/jpeg")).toBe(true);
+    expect(hasValidFileSignature(VALID_PNG, "image/png")).toBe(true);
+    expect(hasValidFileSignature(VALID_WEBP, "image/webp")).toBe(true);
+    expect(hasValidFileSignature(VALID_PDF, "application/pdf")).toBe(true);
+    expect(hasValidFileSignature(VALID_PDF, "image/png")).toBe(false);
+    expect(hasValidFileSignature(Buffer.from("plain text"), "application/pdf")).toBe(false);
+  });
+
   it("rejects PDFs on uploadPhoto (image only)", async () => {
     const { app } = buildTestApp(uploadPhoto, "photo");
-    const res = await request(app).post("/upload").attach("photo", Buffer.from("%PDF-1.4"), {
+    const res = await request(app).post("/upload").attach("photo", VALID_PDF, {
       filename: "doc.pdf",
       contentType: "application/pdf",
     });
@@ -72,7 +105,7 @@ describe("upload middleware", () => {
 
   it("accepts PDFs on uploadCertificate", async () => {
     const { app } = buildTestApp(uploadCertificate, "certificate");
-    const res = await request(app).post("/upload").attach("certificate", Buffer.from("%PDF-1.4"), {
+    const res = await request(app).post("/upload").attach("certificate", VALID_PDF, {
       filename: "medical.pdf",
       contentType: "application/pdf",
     });

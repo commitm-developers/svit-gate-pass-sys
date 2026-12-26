@@ -3,7 +3,11 @@ import QRCode from "qrcode";
 
 // Renders a scannable QR image for a gate-pass token. The token
 // itself is never put in text/aria labels.
-export default function QrView({ value }) {
+export default function QrView({
+  value,
+  emptyMessage = "QR code will appear after creating the pass",
+  inactive = false,
+}) {
   const [qrDataUrl, setQrDataUrl] = useState("");
 
   useEffect(() => {
@@ -29,18 +33,27 @@ export default function QrView({ value }) {
   if (!value) {
     return (
       <div className="qr-view" role="img" aria-label="QR code not available">
-        <span>QR code will appear after creating the pass</span>
+        <span>{emptyMessage}</span>
       </div>
     );
   }
 
   return (
-    <div className="qr-view">
-      {qrDataUrl ? (
-        <img src={qrDataUrl} alt="Gate pass QR code" className="qr-view-image" />
-      ) : (
-        <span role="status">Preparing QR code...</span>
-      )}
+    <div className={`qr-view${inactive ? " qr-view--inactive" : ""}`}>
+      <div className="qr-solid-tile">
+        {qrDataUrl ? (
+          <img
+            src={qrDataUrl}
+            alt="Gate pass QR code"
+            className="qr-view-image"
+            width={220}
+            height={220}
+            decoding="async"
+          />
+        ) : (
+          <span role="status">Preparing QR code...</span>
+        )}
+      </div>
     </div>
   );
 }

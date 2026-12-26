@@ -137,7 +137,12 @@ describe("POST /api/v1/gate-passes", () => {
   it("creates a GENERATED pass and QR token for a complete profile", async () => {
     const student = await createUserCookie();
     await completeProfile(student.user.id);
-    const { body, outTime, inTime } = futurePayload();
+    const outTime = new Date(Date.now() + 2 * HOUR_MS);
+    const inTime = new Date(Date.now() + 6 * HOUR_MS);
+    const { body } = futurePayload({
+      outTime: outTime.toISOString(),
+      inTime: inTime.toISOString(),
+    });
 
     const res = await postPass(student.cookie, body);
 
@@ -149,7 +154,7 @@ describe("POST /api/v1/gate-passes", () => {
     expect(pass.status).toBe(PASS_STATUSES.GENERATED);
     expect(pass.student).toBe(student.user.id);
     expect(pass.purpose).toBe("Home visit");
-    expect(new Date(pass.validFrom).getTime()).toBe(outTime.getTime());
+    expect(new Date(pass.validFrom).getTime()).toBe(outTime.getTime() - env.passEarlyCheckinMs);
     expect(new Date(pass.expectedReturnAt).getTime()).toBe(inTime.getTime());
     // QR window ends at in-time + the default 30-minute grace.
     expect(new Date(pass.validTo).getTime()).toBe(inTime.getTime() + 30 * 60 * 1000);
@@ -217,5 +222,25 @@ describe("POST /api/v1/gate-passes", () => {
     expect(orderRes.body.error.code).toBe(ERROR_CODES.VALIDATION_ERROR);
 
     expect(await GatePass.countDocuments({ student: student.user.id })).toBe(0);
+  });
+
+  it("persists destination when provided and rejects durations exceeding PASS_MAX_DURATION_MS", async () => {
+    const student = await createUserCookie();
+    await completeProfile(student.user.id);
+
+    const tooLong = futurePayload({
+      outTime: new Date(Date.now() + HOUR_MS).toISOString(),
+      inTime: new Date(Date.now() + 8 * 24 * HOUR_MS).toISOString(),
+    }).body;
+    const tooLongRes = await postPass(student.cookie, tooLong);
+    expect(tooLongRes.status).toBe(400);
+    expect(tooLongRes.body.error.code).toBe(ERROR_CODES.VALIDATION_ERROR);
+
+    const validRes = await postPass(student.cookie, {
+      ...futurePayload().body,
+      destination: "Nashik Railway Station",
+    });
+    expect(validRes.status).toBe(201);
+    expect(validRes.body.data.pass.destination).toBe("Nashik Railway Station");
   });
 });

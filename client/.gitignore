@@ -26,3 +26,8 @@ dist-ssr
 *.sln
 *.sw?
 note.txt
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example

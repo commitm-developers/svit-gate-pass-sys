@@ -85,3 +85,21 @@ export async function uploadPrivateFile(
     bytes: result.bytes ?? file.buffer.length,
   };
 }
+
+/**
+ * Deletes a private asset from Cloudinary.
+ *
+ * @param {string} key - Cloudinary public_id.
+ * @param {{ resourceType?: "image" | "raw" }} [options]
+ */
+export async function deletePrivateFile(key, { resourceType = "image" } = {}) {
+  if (!key || typeof key !== "string" || !isCloudinaryConfigured()) {
+    return null;
+  }
+
+  return cloudinary.uploader.destroy(key, {
+    resource_type: resourceType,
+    type: "private",
+    invalidate: true,
+  });
+}

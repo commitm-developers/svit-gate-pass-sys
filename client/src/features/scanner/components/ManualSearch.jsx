@@ -13,7 +13,7 @@ export default function ManualSearch({ onSearch, isSearching = false }) {
   }
 
   return (
-    <form className="form-stack card" onSubmit={submit}>
+    <form className="form-stack glass scanner-panel-card" onSubmit={submit}>
       <Input
         label="Pass number or student username"
         required

@@ -4,12 +4,13 @@ import ConfirmDialog from "../../../components/common/ConfirmDialog.jsx";
 import EmptyState from "../../../components/common/EmptyState.jsx";
 import Button from "../../../components/ui/Button.jsx";
 import Input from "../../../components/ui/Input.jsx";
-import Loader from "../../../components/ui/Loader.jsx";
+import Skeleton from "../../../components/ui/Skeleton.jsx";
 import { PASS_STATUS } from "../../../constants/passStatus.js";
 import { useProfile } from "../../profile/hooks/useProfile.js";
 import { useCancelPass, usePasses } from "../hooks/usePasses.js";
 import { istDayEndISO, istDayStartISO } from "../../../utils/ist.js";
 import PassCard from "./PassCard.jsx";
+import ViewPassModal from "./ViewPassModal.jsx";
 
 const STATUS_OPTIONS = [
   { value: "", label: "All statuses" },
@@ -35,6 +36,7 @@ export default function PassHistory() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [page, setPage] = useState(1);
+  const [passToView, setPassToView] = useState(null);
   const [passToCancel, setPassToCancel] = useState(null);
 
   const filters = {
@@ -91,12 +93,12 @@ export default function PassHistory() {
 
   return (
     <div className="stack">
-      <div className="form-stack card">
+      <div className="form-stack glass filter-panel">
         <div className="field">
           <label htmlFor="pass-status-filter">Status</label>
           <select
             id="pass-status-filter"
-            className="input"
+            className="sr-only"
             value={statusFilter}
             onChange={handleStatusChange}
           >
@@ -106,18 +108,45 @@ export default function PassHistory() {
               </option>
             ))}
           </select>
+          <div className="pill-filter-group" role="group" aria-label="Filter by status">
+            {STATUS_OPTIONS.map((option) => {
+              const active = statusFilter === option.value;
+              return (
+                <button
+                  key={option.value || "all"}
+                  type="button"
+                  aria-pressed={active}
+                  className={`pill-filter${active ? " pill-filter-active" : ""}`}
+                  onClick={() => {
+                    setStatusFilter(option.value);
+                    setPage(1);
+                  }}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <Input label="From date" type="date" value={fromDate} onChange={handleFromChange} />
-        <Input label="To date" type="date" value={toDate} onChange={handleToChange} />
+        <div className="profile-fields">
+          <Input label="From date" type="date" value={fromDate} onChange={handleFromChange} />
+          <Input label="To date" type="date" value={toDate} onChange={handleToChange} />
+        </div>
         {hasActiveFilters && (
-          <Button type="button" variant="secondary" onClick={clearFilters}>
-            Clear filters
-          </Button>
+          <div>
+            <Button type="button" variant="secondary" onClick={clearFilters}>
+              Clear filters
+            </Button>
+          </div>
         )}
       </div>
 
       {isLoading ? (
-        <Loader label="Loading passes..." />
+        <div className="stack" role="status">
+          <span className="sr-only">Loading passes...</span>
+          <Skeleton variant="card" height="160px" />
+          <Skeleton variant="card" height="160px" />
+        </div>
       ) : isError ? (
         <EmptyState
           title="Passes could not be loaded"
@@ -145,6 +174,7 @@ export default function PassHistory() {
                 key={pass._id || pass.id}
                 pass={pass}
                 student={student}
+                onView={setPassToView}
                 onCancel={setPassToCancel}
                 cancelDisabled={cancelPass.isPending}
               />
@@ -152,7 +182,7 @@ export default function PassHistory() {
           </div>
 
           {pagination && pagination.totalPages > 1 && (
-            <div className="row-between">
+            <div className="pagination-row">
               <Button
                 variant="secondary"
                 disabled={page <= 1}
@@ -160,7 +190,7 @@ export default function PassHistory() {
               >
                 Previous page
               </Button>
-              <span>
+              <span className="pagination-label">
                 Page {pagination.page} of {pagination.totalPages}
               </span>
               <Button
@@ -174,6 +204,13 @@ export default function PassHistory() {
           )}
         </>
       )}
+
+      <ViewPassModal
+        passId={passToView?.id || passToView?._id || null}
+        fallbackPass={passToView}
+        fallbackStudent={student}
+        onClose={() => setPassToView(null)}
+      />
 
       <ConfirmDialog
         open={Boolean(passToCancel)}

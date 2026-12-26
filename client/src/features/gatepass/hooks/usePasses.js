@@ -1,10 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { cancelPass, createPass, getPasses } from "../api.js";
+import { cancelPass, createPass, getPassById, getPasses } from "../api.js";
 
 export function usePasses(filters = {}) {
   return useQuery({
     queryKey: ["gate-passes", filters],
     queryFn: () => getPasses(filters),
+  });
+}
+
+export function usePassDetail(passId) {
+  return useQuery({
+    queryKey: ["gate-passes", "detail", passId],
+    queryFn: () => getPassById(passId),
+    enabled: Boolean(passId),
   });
 }
 

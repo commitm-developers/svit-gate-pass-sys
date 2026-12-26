@@ -126,8 +126,8 @@ describe("downloadPassAsImage", () => {
 
     expect(filename).toBe("GP-2601-0001.png");
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
-    // Only the QR image drawn; photo fell back to the placeholder.
-    expect(drawImage).toHaveBeenCalledTimes(1);
+    // Brand mark + QR image drawn; photo fell back to the placeholder.
+    expect(drawImage).toHaveBeenCalledTimes(2);
     const drawnText = fillText.mock.calls.map(([text]) => String(text)).join("\n");
     expect(drawnText).toContain("AP");
   });

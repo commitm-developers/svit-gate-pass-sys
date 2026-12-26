@@ -18,6 +18,7 @@ vi.mock("qrcode", () => ({
 vi.mock("../src/features/gatepass/api.js", () => ({
   createPass: vi.fn(),
   getPasses: vi.fn(),
+  getPassById: vi.fn(),
 }));
 
 vi.mock("../src/features/profile/hooks/useProfile.js", () => ({
@@ -91,6 +92,26 @@ describe("PassCard", () => {
     expect(screen.queryByAltText(/gate pass qr code/i)).not.toBeInTheDocument();
     expect(screen.getByText(/GP-2601-0001/)).toBeInTheDocument();
   });
+
+  it("renders View pass button when onView is provided and invokes it on click", () => {
+    const onView = vi.fn();
+    const onCancel = vi.fn();
+    render(
+      <PassCard
+        pass={{ ...PASS, status: "RETURNED" }}
+        student={STUDENT}
+        onView={onView}
+        onCancel={onCancel}
+      />,
+    );
+
+    const viewButton = screen.getByRole("button", { name: /view pass/i });
+    expect(viewButton).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /cancel pass/i })).not.toBeInTheDocument();
+
+    fireEvent.click(viewButton);
+    expect(onView).toHaveBeenCalledWith({ ...PASS, status: "RETURNED" });
+  });
 });
 
 describe("QrView", () => {
@@ -143,6 +164,7 @@ describe("CreatePassPage created-pass flow", () => {
 
     expect(await screen.findByAltText(/gate pass qr code/i)).toBeInTheDocument();
     expect(screen.getByText(/GP-2601-0001/)).toBeInTheDocument();
+    expect(screen.getByText(/qr is valid from/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /view pass history/i })).toBeInTheDocument();
   });
 });

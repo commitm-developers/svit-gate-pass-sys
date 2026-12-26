@@ -33,6 +33,7 @@ export default function PassForm({ onSuccess }) {
   const submittingRef = useRef(false);
 
   const [purpose, setPurpose] = useState("");
+  const [destination, setDestination] = useState("");
   const [outTime, setOutTime] = useState("");
   const [inTime, setInTime] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
@@ -88,6 +89,7 @@ export default function PassForm({ onSuccess }) {
     try {
       const data = await createPass.mutateAsync({
         purpose: purpose.trim() || undefined,
+        destination: destination.trim() || undefined,
         outTime: outDate.toISOString(),
         inTime: inDate.toISOString(),
       });
@@ -107,24 +109,29 @@ export default function PassForm({ onSuccess }) {
   }
 
   return (
-    <form className="form-stack card" onSubmit={submit}>
-      <p>Today: {formatToday(now)}</p>
+    <form className="form-stack glass pass-form-card" onSubmit={submit}>
+      <div className="pass-form-section">
+        <p className="pass-form-date">Today: {formatToday(now)}</p>
 
-      {isProfileLoading ? (
-        <Loader label="Loading your profile..." />
-      ) : (
-        <div>
-          <p>
-            <strong>Name:</strong> {profile?.fullName || user?.name || "—"}
-          </p>
-          <p>
-            <strong>Room:</strong> {roomLabel || "—"}
-          </p>
-          <p>
-            <strong>Phone:</strong> {profile?.phone || "—"}
-          </p>
-        </div>
-      )}
+        {isProfileLoading ? (
+          <Loader label="Loading your profile..." />
+        ) : (
+          <div className="pass-student-summary">
+            <div className="pass-student-item">
+              <span>Name</span>
+              <strong>{profile?.fullName || user?.name || "—"}</strong>
+            </div>
+            <div className="pass-student-item">
+              <span>Room</span>
+              <strong>{roomLabel || "—"}</strong>
+            </div>
+            <div className="pass-student-item">
+              <span>Phone</span>
+              <strong>{profile?.phone || "—"}</strong>
+            </div>
+          </div>
+        )}
+      </div>
 
       {isProfileIncomplete && (
         <p className="field-error" role="alert">
@@ -133,35 +140,60 @@ export default function PassForm({ onSuccess }) {
         </p>
       )}
 
-      <Input
-        label="Reason for leaving (optional)"
-        value={purpose}
-        onChange={(event) => setPurpose(event.target.value)}
-      />
-      <Input
-        label="Out time"
-        type="datetime-local"
-        required
-        value={outTime}
-        onChange={(event) => setOutTime(event.target.value)}
-      />
-      {fieldErrors.outTime && (
-        <p className="field-error" role="alert">
-          {fieldErrors.outTime}
-        </p>
-      )}
-      <Input
-        label="In time"
-        type="datetime-local"
-        required
-        value={inTime}
-        onChange={(event) => setInTime(event.target.value)}
-      />
-      {fieldErrors.inTime && (
-        <p className="field-error" role="alert">
-          {fieldErrors.inTime}
-        </p>
-      )}
+      <div className="pass-form-section">
+        <h2 className="pass-form-heading">Trip details</h2>
+        <div className="profile-fields">
+          <Input
+            label="Reason for leaving (optional)"
+            value={purpose}
+            onChange={(event) => setPurpose(event.target.value)}
+          />
+          <Input
+            label="Destination (optional)"
+            value={destination}
+            onChange={(event) => setDestination(event.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="pass-form-section">
+        <h2 className="pass-form-heading">Schedule</h2>
+        <div className="profile-fields">
+          <div>
+            <Input
+              label="Out time"
+              type="datetime-local"
+              required
+              value={outTime}
+              onChange={(event) => setOutTime(event.target.value)}
+            />
+            {fieldErrors.outTime && (
+              <p className="field-error" role="alert">
+                {fieldErrors.outTime}
+              </p>
+            )}
+          </div>
+          <div>
+            <Input
+              label="In time"
+              type="datetime-local"
+              required
+              value={inTime}
+              onChange={(event) => setInTime(event.target.value)}
+            />
+            {fieldErrors.inTime && (
+              <p className="field-error" role="alert">
+                {fieldErrors.inTime}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <p className="field-helper">
+        Your QR code becomes active 1 hour before your selected out time and expires after your
+        selected in time.
+      </p>
       <Button disabled={createPass.isPending || isProfileLoading || isProfileIncomplete}>
         {createPass.isPending ? "Creating pass..." : "Create gate pass"}
       </Button>

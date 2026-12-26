@@ -5,6 +5,7 @@ function sanitizeGatePass(_doc, ret) {
   ret.id = String(ret._id);
   delete ret._id;
   delete ret.__v;
+  delete ret.qrToken;
   // Unpopulated ObjectId -> string id. A populated student is already
   // a serialized object (User's own transform strips passwordHash);
   // String() on it would produce "[object Object]".
@@ -51,6 +52,12 @@ const gatePassSchema = new mongoose.Schema(
       type: String,
       trim: true,
       maxlength: 500,
+      default: "",
+    },
+    destination: {
+      type: String,
+      trim: true,
+      maxlength: 200,
       default: "",
     },
     validFrom: {
@@ -117,6 +124,14 @@ const gatePassSchema = new mongoose.Schema(
     cancelledAt: {
       type: Date,
       default: null,
+    },
+    // Original signed QR token persisted at pass creation for historical
+    // display. Hidden from default queries and pass.toJSON() so it is
+    // returned only on explicit authorized detail reads.
+    qrToken: {
+      type: String,
+      default: "",
+      select: false,
     },
   },
   {

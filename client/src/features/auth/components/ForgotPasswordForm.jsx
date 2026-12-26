@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { ROUTES } from "../../../constants/routes.js";
@@ -53,13 +54,15 @@ export default function ForgotPasswordForm() {
   return (
     <form className="form-stack" onSubmit={handleSubmit} noValidate>
       {serverError ? (
-        <div className="error-state" role="alert">
-          {serverError}
+        <div className="error-state error-banner" role="alert">
+          <AlertCircle size={18} aria-hidden="true" />
+          <span>{serverError}</span>
         </div>
       ) : null}
       {successMessage ? (
-        <div className="form-note" role="status">
-          {successMessage}
+        <div className="success-banner" role="status">
+          <CheckCircle2 size={18} aria-hidden="true" />
+          <span>{successMessage}</span>
         </div>
       ) : null}
       <Input

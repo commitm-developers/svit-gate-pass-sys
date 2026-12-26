@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import Button from "../../../components/ui/Button.jsx";
 import Input from "../../../components/ui/Input.jsx";
-import Loader from "../../../components/ui/Loader.jsx";
+import Skeleton from "../../../components/ui/Skeleton.jsx";
 import { useAuth } from "../../auth/hooks/useAuth.js";
 import {
   useStaffProfile,
@@ -62,8 +62,12 @@ export default function SecurityProfileForm() {
 
   if (isLoading) {
     return (
-      <section className="card profile-panel">
-        <Loader label="Loading staff profile..." />
+      <section className="glass profile-panel" role="status">
+        <span className="sr-only">Loading staff profile...</span>
+        <div className="stack">
+          <Skeleton width="45%" height="22px" />
+          <Skeleton variant="card" height="180px" />
+        </div>
       </section>
     );
   }
@@ -166,7 +170,7 @@ export default function SecurityProfileForm() {
     typeof photoProgress === "number" ? Math.max(0, Math.min(100, photoProgress)) : 0;
 
   return (
-    <section className="card profile-panel">
+    <section className="glass profile-panel">
       {formError && (
         <p className="field-error" role="alert">
           {formError}

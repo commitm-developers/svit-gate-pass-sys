@@ -57,7 +57,7 @@ export function signQrToken({ passId, validFrom = null, validTo } = {}) {
   }
 
   const nonce = generateQrNonce();
-  const options = { expiresIn: expiresInSeconds, jwtid: nonce };
+  const options = { algorithm: "HS256", expiresIn: expiresInSeconds, jwtid: nonce };
   if (notBeforeAt && notBeforeAt.getTime() > now.getTime()) {
     options.notBefore = Math.max(0, Math.floor(notBeforeAt.getTime() / 1000) - iatSeconds);
   }
@@ -71,14 +71,18 @@ function invalidQrError() {
   return new AppError(401, ERROR_CODES.QR_INVALID, "Invalid QR code");
 }
 
-export function verifyQrToken(token, { ignoreExpiration = false } = {}) {
+export function verifyQrToken(token, { ignoreExpiration = false, ignoreNotBefore = false } = {}) {
   if (typeof token !== "string" || token.trim() === "") {
     throw invalidQrError();
   }
 
   let payload;
   try {
-    payload = jwt.verify(token, env.qrSecret, { ignoreExpiration });
+    payload = jwt.verify(token, env.qrSecret, {
+      algorithms: ["HS256"],
+      ...(ignoreExpiration ? { ignoreExpiration: true } : {}),
+      ...(ignoreNotBefore ? { ignoreNotBefore: true } : {}),
+    });
   } catch (error) {
     if (error?.name === "TokenExpiredError") {
       throw new AppError(401, ERROR_CODES.QR_EXPIRED, "QR code has expired");

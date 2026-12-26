@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { sgpsIcon as logoMarkUrl } from "../../assets/index.js";
 import { formatDate } from "../../utils/formatDate.js";
 
 const IMAGE_WIDTH = 800;
@@ -54,15 +55,32 @@ export async function downloadPassAsImage({ pass, student, qrToken }) {
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, IMAGE_WIDTH, IMAGE_HEIGHT);
 
-  context.fillStyle = "#0f172a";
-  context.font = "700 36px sans-serif";
-  context.fillText("SVIT Gate Pass", 40, 64);
+  let brandMark = null;
+  try {
+    brandMark = await loadImage(logoMarkUrl);
+  } catch {
+    brandMark = null;
+  }
 
-  context.font = "600 28px sans-serif";
-  context.fillText(pass.passNumber || "Gate pass", 40, 108);
+  if (brandMark) {
+    context.drawImage(brandMark, 40, 32, 64, 64);
+  }
+
+  const headerX = brandMark ? 120 : 40;
+  context.fillStyle = "#0f172a";
+  context.font = "700 30px sans-serif";
+  context.fillText("SGPS — SVIT Gate Pass System", headerX, 62);
+
+  context.font = "600 26px sans-serif";
+  context.fillText(pass.passNumber || "Gate pass", headerX, 100);
 
   const displayName = student?.fullName || student?.name || "";
-  const roomLabel = [student?.hostelName, student?.roomNo].filter(Boolean).join(" · ");
+  const roomLabel = [
+    student?.hostelBlock || student?.hostelName,
+    student?.roomNumber || student?.roomNo,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   let photo = null;
   if (student?.photoUrl) {

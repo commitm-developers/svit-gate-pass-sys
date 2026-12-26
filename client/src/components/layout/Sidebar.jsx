@@ -1,44 +1,79 @@
+import {
+  GraduationCap,
+  History,
+  LayoutDashboard,
+  PlusCircle,
+  QrCode,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { ROUTES } from "../../constants/routes.js";
 import { ROLES } from "../../constants/roles.js";
 import { useAuth } from "../../features/auth/hooks/useAuth.js";
 
-const links = {
+const ROLE_LINKS = {
   [ROLES.STUDENT]: [
-    ["Dashboard", ROUTES.STUDENT],
-    ["My profile", ROUTES.PROFILE],
-    ["Request a pass", ROUTES.CREATE_PASS],
-    ["Pass history", ROUTES.HISTORY],
+    { label: "Dashboard", shortLabel: "Home", to: ROUTES.STUDENT, Icon: LayoutDashboard },
+    { label: "My profile", shortLabel: "Profile", to: ROUTES.PROFILE, Icon: UserRound },
+    { label: "Request a pass", shortLabel: "New Pass", to: ROUTES.CREATE_PASS, Icon: PlusCircle },
+    { label: "Pass history", shortLabel: "History", to: ROUTES.HISTORY, Icon: History },
   ],
   [ROLES.SECURITY]: [
-    ["Dashboard", ROUTES.SECURITY],
-    ["Verify a pass", ROUTES.SCANNER],
-    ["My profile", ROUTES.SECURITY_PROFILE],
+    { label: "Dashboard", shortLabel: "Home", to: ROUTES.SECURITY, Icon: LayoutDashboard },
+    { label: "Verify a pass", shortLabel: "Scanner", to: ROUTES.SCANNER, Icon: QrCode },
+    { label: "My profile", shortLabel: "Profile", to: ROUTES.SECURITY_PROFILE, Icon: UserRound },
   ],
   [ROLES.ADMIN]: [
-    ["Dashboard", ROUTES.ADMIN],
-    ["Students", ROUTES.STUDENTS],
-    ["Security staff", ROUTES.SECURITY_STAFF],
+    { label: "Dashboard", shortLabel: "Home", to: ROUTES.ADMIN, Icon: LayoutDashboard },
+    { label: "Students", shortLabel: "Students", to: ROUTES.STUDENTS, Icon: GraduationCap },
+    { label: "Security staff", shortLabel: "Staff", to: ROUTES.SECURITY_STAFF, Icon: ShieldCheck },
+    { label: "My profile", shortLabel: "Profile", to: ROUTES.ADMIN_PROFILE, Icon: UserRound },
   ],
 };
 
-export default function Sidebar({ open, onNavigate }) {
+/**
+ * Floating glass sidebar navigation for desktop viewports (>= 1024px)
+ * and fixed glass bottom tab bar for mobile viewports (< 1024px).
+ */
+export default function Sidebar() {
   const { user } = useAuth();
+  const items = ROLE_LINKS[user?.role] || [];
+
   return (
-    <aside className={`sidebar ${open ? "sidebar-open" : ""}`}>
-      <nav aria-label="Main navigation">
-        {(links[user?.role] || []).map(([label, to]) => (
+    <>
+      <aside className="sidebar">
+        <nav aria-label="Main navigation">
+          {items.map(({ label, to, Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end
+              className={({ isActive }) => (isActive ? "nav-link nav-link-active" : "nav-link")}
+            >
+              <Icon size={18} className="nav-link-icon" aria-hidden="true" />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+      </aside>
+
+      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+        {items.map(({ label, shortLabel, to, Icon }) => (
           <NavLink
             key={to}
             to={to}
             end
-            onClick={onNavigate}
-            className={({ isActive }) => (isActive ? "nav-link nav-link-active" : "nav-link")}
+            aria-label={label}
+            className={({ isActive }) =>
+              isActive ? "mobile-nav-link mobile-nav-link-active" : "mobile-nav-link"
+            }
           >
-            {label}
+            <Icon size={20} className="nav-link-icon" aria-hidden="true" />
+            <span>{shortLabel}</span>
           </NavLink>
         ))}
       </nav>
-    </aside>
+    </>
   );
 }
