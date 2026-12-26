@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PassCard from "../src/features/gatepass/components/PassCard.jsx";
 import QrView from "../src/features/gatepass/components/QrView.jsx";
+import { toIstDateTimeInputValue } from "../src/utils/ist.js";
 import { createPass } from "../src/features/gatepass/api.js";
 import CreatePassPage from "../src/pages/student/CreatePassPage.jsx";
 import { useProfile } from "../src/features/profile/hooks/useProfile.js";
@@ -50,8 +51,7 @@ const PASS = {
 };
 
 function toInputValue(date) {
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return toIstDateTimeInputValue(date);
 }
 
 describe("PassCard", () => {
