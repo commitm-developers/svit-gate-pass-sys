@@ -30,6 +30,15 @@ const gatePassSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    // Set only by createPassForStudent while the pass is active
+    // (GENERATED/OUT/OVERDUE), and unset by the state machine once the
+    // pass reaches a terminal status. The partial unique index below
+    // is the database-level guard against double-submit races creating
+    // two active passes for one student.
+    activeKey: {
+      type: String,
+      default: undefined,
+    },
     // Only ever changed through the state machine service
     // (passStateMachine.service.js), never set directly by callers.
     status: {
@@ -135,6 +144,14 @@ const gatePassSchema = new mongoose.Schema(
 // Supports the future "one active pass per student" rule (GP-BE-02)
 // and per-student history/dashboard queries.
 gatePassSchema.index({ student: 1, status: 1 });
+gatePassSchema.index(
+  { activeKey: 1 },
+  {
+    name: "unique_active_pass_per_student",
+    unique: true,
+    partialFilterExpression: { activeKey: { $type: "string" } },
+  },
+);
 
 // Supports the pass expiry cron's per-status deadline scans (GP-BE-05).
 gatePassSchema.index({ status: 1, validTo: 1 });

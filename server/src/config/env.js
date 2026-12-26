@@ -105,6 +105,14 @@ const baseSchema = z.object({
     emptyToUndefined,
     z.enum(["true", "false"]).optional(),
   ),
+  QR_ACTIVATION_DELAY_MS: z.preprocess(
+    emptyToUndefined,
+    z.coerce
+      .number()
+      .int()
+      .min(0)
+      .default(60 * 60 * 1000),
+  ),
 });
 
 function isAllowedProductionOrigin(origin) {
@@ -215,4 +223,5 @@ export const env = Object.freeze({
   }),
   passwordResetTokenTtlMs: data.PASSWORD_RESET_TOKEN_TTL_MS,
   requireProfileVerification: data.REQUIRE_PROFILE_VERIFICATION === "true",
+  qrActivationDelayMs: data.QR_ACTIVATION_DELAY_MS,
 });

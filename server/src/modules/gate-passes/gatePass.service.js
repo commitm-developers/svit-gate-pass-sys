@@ -10,7 +10,7 @@ import { getOwnProfile, withFreshSignedUrl } from "../students/student.service.j
 import { StudentProfile } from "../students/studentProfile.model.js";
 import { GatePass } from "./gatePass.model.js";
 import { PassCounter } from "./passCounter.model.js";
-import { transitionPassStatus } from "./passStateMachine.service.js";
+import { transitionPassStatusAtomically } from "./passStateMachine.service.js";
 import { signQrToken } from "./qr.service.js";
 
 // Allocates the next pass number for the date's month (GP-YYMM-####).
@@ -55,12 +55,13 @@ export async function createGatePass({
   validTo = null,
   expectedReturnAt = null,
   qrToken = "",
+  activeKey = undefined,
 }) {
   // The pass number's month is the issue month (today), even when the
   // pass is created in advance for a future validFrom date.
   const passNumber = await generatePassNumber();
 
-  return GatePass.create({
+  const fields = {
     ...(_id ? { _id } : {}),
     passNumber,
     student,
@@ -70,7 +71,12 @@ export async function createGatePass({
     validTo,
     expectedReturnAt,
     ...(qrToken ? { qrToken } : {}),
-  });
+  };
+  if (activeKey !== undefined) {
+    fields.activeKey = activeKey;
+  }
+
+  return GatePass.create(fields);
 }
 
 // Create-pass API logic (GP-BE-02). The route validator guarantees
@@ -102,9 +108,9 @@ export async function createPassForStudent({
     );
   }
 
-  // Check-then-create: two simultaneous requests could both pass this
-  // check. A DB-level partial unique index is the follow-up if that
-  // race ever matters in practice.
+  // Fast path: reject before allocating a pass number when an active
+  // pass already exists. The unique activeKey index below is the real
+  // guard for two simultaneous requests both passing this check.
   const activePass = await GatePass.findOne({
     student: studentId,
     status: { $in: ACTIVE_PASS_STATUSES },
@@ -133,16 +139,34 @@ export async function createPassForStudent({
     validTo,
   });
 
-  const pass = await createGatePass({
-    _id: passId,
-    student: studentId,
-    purpose,
-    destination,
-    validFrom,
-    validTo,
-    expectedReturnAt: inTime,
-    qrToken,
-  });
+  let pass;
+  try {
+    pass = await createGatePass({
+      _id: passId,
+      student: studentId,
+      purpose,
+      destination,
+      validFrom,
+      validTo,
+      expectedReturnAt: inTime,
+      qrToken,
+      activeKey: String(studentId),
+    });
+  } catch (error) {
+    const isActiveKeyDuplicate =
+      error?.code === 11000 &&
+      (error?.keyPattern?.activeKey ||
+        String(error?.message || "").includes("unique_active_pass_per_student") ||
+        String(error?.message || "").includes("activeKey"));
+    if (isActiveKeyDuplicate) {
+      throw new AppError(
+        409,
+        ERROR_CODES.ACTIVE_PASS_EXISTS,
+        "You already have an active gate pass",
+      );
+    }
+    throw error;
+  }
 
   return { pass: pass.toJSON(), qrToken };
 }
@@ -262,9 +286,15 @@ export async function getPassForUser({ requesterId, role, passId }) {
 export async function cancelPassForUser({ requesterId, role, passId }) {
   const pass = await loadPassForUser({ requesterId, role, passId });
 
-  // Only GENERATED passes can cancel; transitionPassStatus throws
-  // 409 INVALID_STATUS_TRANSITION for every other state.
-  await transitionPassStatus(pass, PASS_STATUSES.CANCELLED);
+  // Cancel with a conditional status filter so a concurrent exit scan
+  // (GENERATED -> OUT) either wins cleanly or sees the cancellation.
+  // Only GENERATED passes can cancel; transitionPassStatusAtomically
+  // throws 409 INVALID_STATUS_TRANSITION for every other state.
+  const cancelled = await transitionPassStatusAtomically(
+    pass.id,
+    pass.status,
+    PASS_STATUSES.CANCELLED,
+  );
 
-  return pass.toJSON();
+  return cancelled.toJSON();
 }

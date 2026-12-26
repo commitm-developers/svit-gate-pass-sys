@@ -305,7 +305,7 @@ describe("POST /api/v1/gate-passes/verify/entry", () => {
     expect(expiredRes.body.error.code).toBe(ERROR_CODES.PASS_EXPIRED);
   });
 
-  it("rejects tampered and expired tokens without touching the pass", async () => {
+  it("rejects tampered tokens without touching the pass", async () => {
     const student = await createStudentWithProfile();
     const pass = await createPassFor(student.user.id);
     await transitionPassStatus(pass, PASS_STATUSES.OUT);
@@ -319,17 +319,56 @@ describe("POST /api/v1/gate-passes/verify/entry", () => {
     expect(wrongRes.status).toBe(401);
     expect(wrongRes.body.error.code).toBe(ERROR_CODES.QR_INVALID);
 
+    const stored = await GatePass.findById(pass.id).lean();
+    expect(stored.status).toBe(PASS_STATUSES.OUT);
+    expect(stored.actualInAt).toBeNull();
+  });
+
+  it("records a late return even when the QR token has expired", async () => {
+    const student = await createStudentWithProfile();
+    const pass = await createPassFor(student.user.id, {
+      expectedReturnAt: new Date(Date.now() - 2 * HOUR_MS),
+    });
+    await transitionPassStatus(pass, PASS_STATUSES.OUT);
+    const security = await createUserCookie({ role: ROLES.SECURITY });
+
     const expiredToken = jwt.sign(
       { sub: pass.id, exp: Math.floor((Date.now() - HOUR_MS) / 1000) },
       env.qrSecret,
       { jwtid: "nonce-expired" },
     );
     const expiredRes = await postEntry(security.cookie, expiredToken);
-    expect(expiredRes.status).toBe(401);
-    expect(expiredRes.body.error.code).toBe(ERROR_CODES.QR_EXPIRED);
+
+    expect(expiredRes.status).toBe(200);
+    expect(expiredRes.body.data).toMatchObject({
+      status: PASS_STATUSES.RETURNED,
+      allowedAction: null,
+      isLate: true,
+    });
+    expect(expiredRes.body.data.pass.actualInAt).toBeTruthy();
 
     const stored = await GatePass.findById(pass.id).lean();
-    expect(stored.status).toBe(PASS_STATUSES.OUT);
+    expect(stored.status).toBe(PASS_STATUSES.RETURNED);
+    expect(stored.actualInAt).toBeInstanceOf(Date);
+    expect(stored.isLate).toBe(true);
+  });
+
+  it("still rejects an expired token for a GENERATED pass on entry", async () => {
+    const student = await createStudentWithProfile();
+    const pass = await createPassFor(student.user.id);
+    const security = await createUserCookie({ role: ROLES.SECURITY });
+
+    const expiredToken = jwt.sign(
+      { sub: pass.id, exp: Math.floor((Date.now() - HOUR_MS) / 1000) },
+      env.qrSecret,
+      { jwtid: "nonce-expired" },
+    );
+    const res = await postEntry(security.cookie, expiredToken);
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe(ERROR_CODES.QR_EXPIRED);
+
+    const stored = await GatePass.findById(pass.id).lean();
+    expect(stored.status).toBe(PASS_STATUSES.GENERATED);
     expect(stored.actualInAt).toBeNull();
   });
 });

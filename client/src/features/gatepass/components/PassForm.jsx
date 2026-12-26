@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import Button from "../../../components/ui/Button.jsx";
 import Input from "../../../components/ui/Input.jsx";
 import Loader from "../../../components/ui/Loader.jsx";
 import { ROUTES } from "../../../constants/routes.js";
+import { parseIstDateTimeLocal, toIstDateTimeInputValue } from "../../../utils/ist.js";
 import { useAuth } from "../../auth/hooks/useAuth.js";
 import { useProfile } from "../../profile/hooks/useProfile.js";
+import { useQrSettings } from "../../settings/hooks/useQrSettings.js";
 import { useCreatePass } from "../hooks/usePasses.js";
 
 function formatToday(date) {
@@ -25,8 +27,10 @@ export default function PassForm({ onSuccess }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { data: profileData, isLoading: isProfileLoading } = useProfile();
+  const { data: qrSettings } = useQrSettings();
   const profile = profileData?.profile;
   const createPass = useCreatePass();
+  const submittingRef = useRef(false);
 
   const [purpose, setPurpose] = useState("");
   const [destination, setDestination] = useState("");
@@ -34,6 +38,14 @@ export default function PassForm({ onSuccess }) {
   const [inTime, setInTime] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const [now] = useState(() => new Date());
+
+  // The QR activation lead time comes from the backend settings rather
+  // than a hard-coded value; use it to suggest the default out time.
+  useEffect(() => {
+    if (outTime || !qrSettings || !Number.isFinite(qrSettings.qrActivationDelayMs)) return;
+    const suggested = new Date(Date.now() + qrSettings.qrActivationDelayMs);
+    setOutTime(toIstDateTimeInputValue(suggested));
+  }, [outTime, qrSettings]);
 
   const isProfileIncomplete = Boolean(profile && !profile.isComplete);
   const roomLabel = [
@@ -46,9 +58,13 @@ export default function PassForm({ onSuccess }) {
   async function submit(event) {
     event.preventDefault();
 
+    // Guard against double-click/double-submit before React Query's
+    // pending state has re-rendered the (now disabled) button.
+    if (submittingRef.current) return;
+
     const errors = {};
-    const outDate = outTime ? new Date(outTime) : null;
-    const inDate = inTime ? new Date(inTime) : null;
+    const outDate = parseIstDateTimeLocal(outTime);
+    const inDate = parseIstDateTimeLocal(inTime);
 
     if (!outDate || Number.isNaN(outDate.getTime())) {
       errors.outTime = "Out time is required.";
@@ -69,6 +85,7 @@ export default function PassForm({ onSuccess }) {
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
+    submittingRef.current = true;
     try {
       const data = await createPass.mutateAsync({
         purpose: purpose.trim() || undefined,
@@ -86,6 +103,8 @@ export default function PassForm({ onSuccess }) {
       toast.error(
         error.response?.data?.error?.message || "Could not create the gate pass. Please try again.",
       );
+    } finally {
+      submittingRef.current = false;
     }
   }
 

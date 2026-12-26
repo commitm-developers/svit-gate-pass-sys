@@ -71,7 +71,7 @@ function invalidQrError() {
   return new AppError(401, ERROR_CODES.QR_INVALID, "Invalid QR code");
 }
 
-export function verifyQrToken(token, { ignoreNotBefore = false } = {}) {
+export function verifyQrToken(token, { ignoreExpiration = false, ignoreNotBefore = false } = {}) {
   if (typeof token !== "string" || token.trim() === "") {
     throw invalidQrError();
   }
@@ -80,6 +80,7 @@ export function verifyQrToken(token, { ignoreNotBefore = false } = {}) {
   try {
     payload = jwt.verify(token, env.qrSecret, {
       algorithms: ["HS256"],
+      ...(ignoreExpiration ? { ignoreExpiration: true } : {}),
       ...(ignoreNotBefore ? { ignoreNotBefore: true } : {}),
     });
   } catch (error) {

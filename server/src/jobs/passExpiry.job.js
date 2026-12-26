@@ -1,4 +1,5 @@
 import { env } from "../config/env.js";
+import { ERROR_CODES } from "../constants/errorCodes.js";
 import { PASS_STATUSES } from "../constants/passStatus.js";
 import { GatePass } from "../modules/gate-passes/gatePass.model.js";
 import { transitionPassStatusAtomically } from "../modules/gate-passes/passStateMachine.service.js";
@@ -10,24 +11,39 @@ import { logger } from "../utils/logger.js";
 // Every move goes through the atomic state-machine transition, so a
 // scan racing this job wins or loses cleanly per pass, and re-running
 // the job is a no-op for passes it already moved (idempotent).
+// Candidates are processed in bounded batches so a large backlog never
+// loads every matching pass into memory at once.
 
-async function transitionCandidates(query, fromStatus, toStatus, now) {
-  const candidates = await GatePass.find(query).select("_id").lean();
+export const EXPIRY_BATCH_SIZE = 100;
 
+async function transitionCandidates(query, fromStatus, toStatus, now, batchSize) {
   let moved = 0;
   let skipped = 0;
-  for (const candidate of candidates) {
-    try {
-      await transitionPassStatusAtomically(candidate._id, fromStatus, toStatus, { now });
-      moved += 1;
-    } catch (error) {
-      // The pass changed state concurrently (e.g. a guard scan landed
-      // first). That other transition stands; we just move on.
-      skipped += 1;
-      logger.warn(
-        { err: error, passId: String(candidate._id), fromStatus, toStatus },
-        "pass expiry job skipped a pass whose status changed concurrently",
-      );
+
+  while (true) {
+    const candidates = await GatePass.find(query)
+      .select("_id")
+      .sort({ _id: 1 })
+      .limit(batchSize)
+      .lean();
+    if (candidates.length === 0) break;
+
+    for (const candidate of candidates) {
+      try {
+        await transitionPassStatusAtomically(candidate._id, fromStatus, toStatus, { now });
+        moved += 1;
+      } catch (error) {
+        if (error?.code !== ERROR_CODES.INVALID_STATUS_TRANSITION) {
+          throw error;
+        }
+        // The pass changed state concurrently (e.g. a guard scan landed
+        // first). That other transition stands; we just move on.
+        skipped += 1;
+        logger.warn(
+          { err: error, passId: String(candidate._id), fromStatus, toStatus },
+          "pass expiry job skipped a pass whose status changed concurrently",
+        );
+      }
     }
   }
 
@@ -37,8 +53,10 @@ async function transitionCandidates(query, fromStatus, toStatus, now) {
 export async function expireAndOverduePasses({
   now = new Date(),
   graceMs = env.passOverdueGraceMs,
+  batchSize = EXPIRY_BATCH_SIZE,
 } = {}) {
   const overdueAfter = new Date(now.getTime() - graceMs);
+  const limit = Number.isInteger(batchSize) && batchSize > 0 ? batchSize : EXPIRY_BATCH_SIZE;
 
   const expired = await transitionCandidates(
     {
@@ -48,6 +66,7 @@ export async function expireAndOverduePasses({
     PASS_STATUSES.GENERATED,
     PASS_STATUSES.EXPIRED,
     now,
+    limit,
   );
 
   const overdue = await transitionCandidates(
@@ -58,6 +77,7 @@ export async function expireAndOverduePasses({
     PASS_STATUSES.OUT,
     PASS_STATUSES.OVERDUE,
     now,
+    limit,
   );
 
   const summary = {
