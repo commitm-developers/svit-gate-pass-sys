@@ -71,14 +71,14 @@ function invalidQrError() {
   return new AppError(401, ERROR_CODES.QR_INVALID, "Invalid QR code");
 }
 
-export function verifyQrToken(token) {
+export function verifyQrToken(token, { ignoreExpiration = false } = {}) {
   if (typeof token !== "string" || token.trim() === "") {
     throw invalidQrError();
   }
 
   let payload;
   try {
-    payload = jwt.verify(token, env.qrSecret);
+    payload = jwt.verify(token, env.qrSecret, { ignoreExpiration });
   } catch (error) {
     if (error?.name === "TokenExpiredError") {
       throw new AppError(401, ERROR_CODES.QR_EXPIRED, "QR code has expired");

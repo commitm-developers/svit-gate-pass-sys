@@ -15,6 +15,10 @@ import { createGatePass } from "../../src/modules/gate-passes/gatePass.service.j
 import { PassCounter } from "../../src/modules/gate-passes/passCounter.model.js";
 import { signQrToken } from "../../src/modules/gate-passes/qr.service.js";
 import { ScanLog } from "../../src/modules/gate-passes/scanLog.model.js";
+import {
+  flushPendingScanLogs,
+  getPendingScanLogCount,
+} from "../../src/modules/gate-passes/scanLog.service.js";
 import { transitionPassStatus } from "../../src/modules/gate-passes/passStateMachine.service.js";
 import { StudentProfile } from "../../src/modules/students/studentProfile.model.js";
 
@@ -227,7 +231,7 @@ describe("ScanLog audit logging", () => {
     expect(log.updatedAt).toBeUndefined();
   });
 
-  it("never breaks the scan response when writing the log fails", async () => {
+  it("never breaks the scan response when writing the log fails transiently and retries it", async () => {
     const student = await createStudentWithProfile();
     const pass = await createPassFor(student.user.id);
     const security = await createUserCookie({ role: ROLES.SECURITY });
@@ -238,5 +242,33 @@ describe("ScanLog audit logging", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data.pass.id).toBe(pass.id);
+    expect(await ScanLog.countDocuments({ action: "verify", result: "success" })).toBe(1);
+  });
+
+  it("queues a scan log when the database stays down, then flushes it on recovery", async () => {
+    const student = await createStudentWithProfile();
+    const pass = await createPassFor(student.user.id);
+    const security = await createUserCookie({ role: ROLES.SECURITY });
+
+    vi.spyOn(ScanLog, "create").mockRejectedValue(new Error("database unavailable"));
+
+    const res = await postScan("/verify/exit", security.cookie, signFor(pass));
+
+    expect(res.status).toBe(200);
+    expect(await ScanLog.countDocuments()).toBe(0);
+    expect(getPendingScanLogCount()).toBeGreaterThanOrEqual(1);
+
+    vi.restoreAllMocks();
+    await flushPendingScanLogs();
+
+    expect(getPendingScanLogCount()).toBe(0);
+    const logs = await logsFor("exit");
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({
+      pass: pass._id,
+      actor: security.user._id,
+      result: "success",
+      passStatus: PASS_STATUSES.OUT,
+    });
   });
 });

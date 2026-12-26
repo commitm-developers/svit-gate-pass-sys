@@ -200,6 +200,27 @@ describe("POST /api/v1/gate-passes/verify", () => {
     expect(overdueRes.body.data.status).toBe(PASS_STATUSES.OVERDUE);
   });
 
+  it("allows verifying a late return with an expired QR token once the pass is OUT", async () => {
+    const student = await createStudentWithProfile();
+    const pass = await createPassFor(student.user.id);
+    await transitionPassStatus(pass, PASS_STATUSES.OUT);
+    const security = await createUserCookie({ role: ROLES.SECURITY });
+
+    const expiredToken = jwt.sign(
+      { sub: pass.id, exp: Math.floor((Date.now() - HOUR_MS) / 1000) },
+      env.qrSecret,
+      { jwtid: "nonce-expired-late-return" },
+    );
+    const res = await postVerify(security.cookie, expiredToken);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      status: PASS_STATUSES.OUT,
+      allowedAction: "entry",
+      qrExpired: true,
+    });
+  });
+
   it("rejects tampered and wrongly-signed tokens with QR_INVALID", async () => {
     const student = await createStudentWithProfile();
     const pass = await createPassFor(student.user.id);

@@ -1,9 +1,14 @@
 import { ERROR_CODES } from "../../constants/errorCodes.js";
-import { ALLOWED_PASS_TRANSITIONS, PASS_STATUS_VALUES } from "../../constants/passStatus.js";
+import {
+  ALLOWED_PASS_TRANSITIONS,
+  PASS_STATUS_VALUES,
+  TERMINAL_PASS_STATUSES,
+} from "../../constants/passStatus.js";
 import { AppError } from "../../utils/AppError.js";
 import { GatePass } from "./gatePass.model.js";
 
 const VALID_STATUSES = new Set(PASS_STATUS_VALUES);
+const TERMINAL_STATUSES = new Set(TERMINAL_PASS_STATUSES);
 
 // Status -> document field stamped with the transition time.
 const STATUS_TIMESTAMP_FIELDS = Object.freeze({
@@ -46,14 +51,18 @@ export async function transitionPassStatus(pass, nextStatus, { now = new Date() 
   if (field) {
     pass[field] = now;
   }
+  if (TERMINAL_STATUSES.has(nextStatus)) {
+    pass.activeKey = undefined;
+  }
   await pass.save();
 
   return pass;
 }
 
-// Atomic variant for scan confirmations: the update only succeeds if
-// the pass is still in `expectedStatus`, so two guards scanning the
-// same pass concurrently cannot both confirm an exit/entry. Throws a
+// Atomic variant for scan confirmations and cancellations: the update
+// only succeeds if the pass is still in `expectedStatus`, so two guards
+// scanning the same pass concurrently — or a student cancelling while a
+// guard exits it — cannot overwrite each other. Throws a
 // 409 INVALID_STATUS_TRANSITION when the status has already moved (or
 // the pass does not exist).
 export async function transitionPassStatusAtomically(
@@ -64,11 +73,17 @@ export async function transitionPassStatusAtomically(
 ) {
   assertCanTransition(expectedStatus, nextStatus);
 
-  const updated = await GatePass.findOneAndUpdate(
-    { _id: passId, status: expectedStatus },
-    { $set: { status: nextStatus, ...timestampUpdate(nextStatus, now), ...extraFields } },
-    { new: true, runValidators: true },
-  );
+  const update = {
+    $set: { status: nextStatus, ...timestampUpdate(nextStatus, now), ...extraFields },
+  };
+  if (TERMINAL_STATUSES.has(nextStatus)) {
+    update.$unset = { activeKey: "" };
+  }
+
+  const updated = await GatePass.findOneAndUpdate({ _id: passId, status: expectedStatus }, update, {
+    new: true,
+    runValidators: true,
+  });
 
   if (!updated) {
     throw new AppError(

@@ -7,6 +7,12 @@ describe("passNumberMonthKey", () => {
     expect(passNumberMonthKey(new Date(2026, 8, 5))).toBe("2609");
     expect(passNumberMonthKey(new Date(2031, 11, 31))).toBe("3112");
   });
+
+  it("uses the IST calendar month regardless of the server timezone", () => {
+    // 2026-01-31T18:29:59Z is 23:59:59 IST on 31 Jan; one second later is Feb.
+    expect(passNumberMonthKey(new Date("2026-01-31T18:29:59.000Z"))).toBe("2601");
+    expect(passNumberMonthKey(new Date("2026-01-31T18:30:00.000Z"))).toBe("2602");
+  });
 });
 
 describe("formatPassNumber", () => {

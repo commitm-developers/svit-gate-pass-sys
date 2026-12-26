@@ -4,11 +4,10 @@ import { ERROR_CODES } from "../../constants/errorCodes.js";
 import { ACTIVE_PASS_STATUSES, PASS_STATUSES } from "../../constants/passStatus.js";
 import { ROLES } from "../../constants/roles.js";
 import { AppError } from "../../utils/AppError.js";
-import { logger } from "../../utils/logger.js";
 import { User } from "../auth/user.model.js";
 import { StudentProfile } from "../students/studentProfile.model.js";
 import { GatePass } from "./gatePass.model.js";
-import { ScanLog } from "./scanLog.model.js";
+import { recordScanLog } from "./scanLog.service.js";
 import { transitionPassStatusAtomically } from "./passStateMachine.service.js";
 import { verifyQrToken } from "./qr.service.js";
 
@@ -27,35 +26,13 @@ const ALLOWED_ACTION_BY_STATUS = Object.freeze({
   [PASS_STATUSES.OVERDUE]: "entry",
 });
 
+// An expired QR token may still be used to verify/confirm a late return
+// for a pass that already exited (OUT/OVERDUE). It can never authorise
+// an exit, and every other status keeps the normal QR_EXPIRED error.
+const LATE_RETURN_STATUSES = new Set([PASS_STATUSES.OUT, PASS_STATUSES.OVERDUE]);
+
 function invalidQrError() {
   return new AppError(401, ERROR_CODES.QR_INVALID, "Invalid QR code");
-}
-
-// Scan logging (SCAN-BE-04): recordScanLog never throws into the scan
-// flow — a logging failure must not block a guard at the gate.
-async function recordScanLog({
-  passId = null,
-  actorId,
-  action,
-  result,
-  reason = "",
-  passStatus = "",
-  ipAddress = null,
-}) {
-  if (!actorId) return;
-  try {
-    await ScanLog.create({
-      pass: passId || null,
-      actor: actorId,
-      action,
-      result,
-      reason,
-      passStatus,
-      ipAddress: ipAddress || "",
-    });
-  } catch (error) {
-    logger.error({ err: error, action, result }, "failed to record scan log");
-  }
 }
 
 function withScanContext(error, passId, passStatus) {
@@ -139,8 +116,20 @@ export async function verifyPassForScan({
   let passStatusForLog = "";
   try {
     // Signature + validity window (throws QR_INVALID / QR_EXPIRED /
-    // QR_NOT_YET_VALID with 401s from the QR service).
-    const verified = verifyQrToken(code);
+    // QR_NOT_YET_VALID with 401s from the QR service). Expired tokens
+    // get a verified-signature fallback so a late return is not blocked
+    // purely because the QR validity window has passed.
+    let verified;
+    let expiredToken = false;
+    try {
+      verified = verifyQrToken(code);
+    } catch (error) {
+      if (error?.code !== ERROR_CODES.QR_EXPIRED) {
+        throw error;
+      }
+      verified = verifyQrToken(code, { ignoreExpiration: true });
+      expiredToken = true;
+    }
 
     if (!mongoose.Types.ObjectId.isValid(verified.passId)) {
       throw invalidQrError();
@@ -148,6 +137,9 @@ export async function verifyPassForScan({
 
     const pass = await GatePass.findById(verified.passId);
     if (!pass) {
+      if (expiredToken) {
+        throw new AppError(401, ERROR_CODES.QR_EXPIRED, "QR code has expired");
+      }
       throw withScanContext(
         new AppError(404, ERROR_CODES.NOT_FOUND, "Gate pass not found"),
         verified.passId,
@@ -155,9 +147,20 @@ export async function verifyPassForScan({
       );
     }
 
+    if (expiredToken && !LATE_RETURN_STATUSES.has(pass.status)) {
+      throw withScanContext(
+        new AppError(401, ERROR_CODES.QR_EXPIRED, "QR code has expired"),
+        String(pass._id),
+        pass.status,
+      );
+    }
+
     assertPassScannable(pass);
 
     const card = await buildStudentCard(pass);
+    if (expiredToken) {
+      card.qrExpired = true;
+    }
 
     passIdForLog = String(pass._id);
     passStatusForLog = pass.status;

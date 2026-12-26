@@ -4,6 +4,36 @@ import { ERROR_CODES } from "../constants/errorCodes.js";
 import { AppError } from "../utils/AppError.js";
 import { logger } from "../utils/logger.js";
 
+const DATABASE_UNAVAILABLE_ERROR_NAMES = new Set([
+  "MongoNetworkError",
+  "MongoNetworkTimeoutError",
+  "MongoServerSelectionError",
+  "MongooseServerSelectionError",
+  "MongoTopologyClosedError",
+  "MongoPoolClearedError",
+  "MongoNotConnectedError",
+]);
+
+// Runtime MongoDB/Mongoose failures that are not request-validation
+// errors. CastError, ValidationError and duplicate-key errors are
+// classified earlier as 4xx; everything here is a real database failure
+// that must be logged as such rather than as an anonymous 500.
+export function isDatabaseError(error) {
+  if (!error || typeof error !== "object") return false;
+
+  const name = String(error.name || "");
+  if (DATABASE_UNAVAILABLE_ERROR_NAMES.has(name)) return true;
+  if (name.startsWith("Mongo")) return true;
+  if (error.$isServerError === true) return true;
+  if (error.errorLabelSet && typeof error.errorLabelSet === "object") return true;
+
+  return false;
+}
+
+export function isDatabaseUnavailableError(error) {
+  return Boolean(error && DATABASE_UNAVAILABLE_ERROR_NAMES.has(String(error.name || "")));
+}
+
 // Pure function: turns any thrown value into { status, code, message, details }
 export function normalizeError(error, { isProduction }) {
   if (error instanceof AppError) {
@@ -85,6 +115,20 @@ export function normalizeError(error, { isProduction }) {
     };
   }
 
+  // Real database failures (connection loss, server errors, timeouts)
+  if (isDatabaseError(error)) {
+    const unavailable = isDatabaseUnavailableError(error);
+    return {
+      status: unavailable ? 503 : 500,
+      code: ERROR_CODES.DATABASE_ERROR,
+      message: unavailable
+        ? "Database unavailable. Please try again."
+        : isProduction
+          ? "Something went wrong"
+          : error?.message || "Database error",
+    };
+  }
+
   // Anything else is a bug: never leak internals in production
   return {
     status: 500,
@@ -103,7 +147,22 @@ export const errorHandler = (error, req, res, next) => {
   });
 
   if (status >= 500) {
-    (req.log ?? logger).error({ err: error }, "Unhandled error");
+    const log = req.log ?? logger;
+    if (isDatabaseError(error)) {
+      log.error(
+        {
+          err: error,
+          code,
+          status,
+          method: req.method,
+          path: req.originalUrl || req.url,
+          databaseError: true,
+        },
+        "Database failure while handling request",
+      );
+    } else {
+      log.error({ err: error }, "Unhandled error");
+    }
   }
 
   res.status(status).json({

@@ -163,4 +163,26 @@ describe("pass expiry cron job", () => {
     expect((await storedStatus(justOverdue)).status).toBe(OVERDUE);
     expect((await storedStatus(stillInGrace)).status).toBe(OUT);
   });
+
+  it("processes a large backlog in bounded batches without missing any candidate", async () => {
+    const total = 105;
+    await GatePass.insertMany(
+      Array.from({ length: total }, (_, index) => ({
+        passNumber: `GP-2601-${String(1000 + index).padStart(4, "0")}`,
+        student: studentId,
+        status: GENERATED,
+        validTo: ago(HOUR_MS),
+      })),
+    );
+
+    const summary = await expireAndOverduePasses({
+      now: NOW,
+      graceMs: 30 * MINUTE_MS,
+      batchSize: 10,
+    });
+
+    expect(summary).toEqual({ expired: total, overdue: 0, skipped: 0 });
+    expect(await GatePass.countDocuments({ status: EXPIRED })).toBe(total);
+    expect(await GatePass.countDocuments({ status: GENERATED })).toBe(0);
+  });
 });

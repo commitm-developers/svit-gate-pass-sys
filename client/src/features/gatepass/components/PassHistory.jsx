@@ -8,6 +8,7 @@ import Loader from "../../../components/ui/Loader.jsx";
 import { PASS_STATUS } from "../../../constants/passStatus.js";
 import { useProfile } from "../../profile/hooks/useProfile.js";
 import { useCancelPass, usePasses } from "../hooks/usePasses.js";
+import { istDayEndISO, istDayStartISO } from "../../../utils/ist.js";
 import PassCard from "./PassCard.jsx";
 
 const STATUS_OPTIONS = [
@@ -20,12 +21,13 @@ const STATUS_OPTIONS = [
   { value: PASS_STATUS.CANCELLED, label: "Cancelled" },
 ];
 
+// Day filters are IST calendar days regardless of the device timezone.
 function startOfDayISO(dateValue) {
-  return dateValue ? new Date(`${dateValue}T00:00:00`).toISOString() : undefined;
+  return dateValue ? istDayStartISO(dateValue) : undefined;
 }
 
 function endOfDayISO(dateValue) {
-  return dateValue ? new Date(`${dateValue}T23:59:59`).toISOString() : undefined;
+  return dateValue ? istDayEndISO(dateValue) : undefined;
 }
 
 export default function PassHistory() {
