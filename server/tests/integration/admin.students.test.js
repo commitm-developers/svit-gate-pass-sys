@@ -43,6 +43,7 @@ describe("Admin students & verification API", () => {
       name: "Test User",
       role: ROLES.ADMIN,
       isActive: true,
+      isEmailVerified: true,
       ...overrides,
     });
 
@@ -62,6 +63,7 @@ describe("Admin students & verification API", () => {
       name: "Student User",
       role: ROLES.STUDENT,
       isActive: true,
+      isEmailVerified: true,
       ...userOverrides,
     });
 

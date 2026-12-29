@@ -52,13 +52,13 @@ const studentProfileSchema = new mongoose.Schema(
     phone: {
       type: String,
       trim: true,
-      maxlength: 20,
-      default: "",
+      maxlength: 10,
+      default: undefined,
     },
     parentPhone: {
       type: String,
       trim: true,
-      maxlength: 20,
+      maxlength: 10,
       default: "",
     },
     permanentAddress: {
@@ -83,7 +83,7 @@ const studentProfileSchema = new mongoose.Schema(
     year: {
       type: Number,
       min: 1,
-      max: 6,
+      max: 4,
       default: null,
     },
     hostelBlock: {
@@ -146,8 +146,9 @@ const studentProfileSchema = new mongoose.Schema(
   },
 );
 
-// Sparse unique index so incomplete profiles without enrollmentNumber do not collide.
+// Sparse unique index so incomplete profiles without enrollmentNumber or phone do not collide.
 studentProfileSchema.index({ enrollmentNumber: 1 }, { unique: true, sparse: true });
+studentProfileSchema.index({ phone: 1 }, { unique: true, sparse: true });
 
 export const StudentProfile =
   mongoose.models.StudentProfile ?? mongoose.model("StudentProfile", studentProfileSchema);

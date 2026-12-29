@@ -8,7 +8,7 @@ import {
 
 describe("registerSchema", () => {
   const validPayload = {
-    username: "  John_Doe.24 ",
+    username: "  John_Doe_24 ",
     email: "  John.Doe@SVIT.edu.in ",
     password: "Password123",
     name: "  John Doe ",
@@ -18,7 +18,7 @@ describe("registerSchema", () => {
     const result = registerSchema.safeParse(validPayload);
     expect(result.success).toBe(true);
     expect(result.data).toEqual({
-      username: "john_doe.24",
+      username: "john_doe_24",
       email: "john.doe@svit.edu.in",
       password: "Password123",
       name: "John Doe",
@@ -40,53 +40,62 @@ describe("registerSchema", () => {
   });
 
   it("rejects invalid usernames", () => {
-    for (const username of ["ab", "a".repeat(31), "john doe", "john@doe"]) {
+    for (const username of ["short_7", "a".repeat(16), "john doe", "john@doe", "john.doe1"]) {
       const result = registerSchema.safeParse({ ...validPayload, username });
-      expect(result.success).toBe(false);
+      expect(result.success, `Expected invalid for username=${username}`).toBe(false);
       expect(result.error.issues[0].path).toEqual(["username"]);
     }
+    expect(registerSchema.safeParse({ ...validPayload, username: "user_123" }).success).toBe(true);
+    expect(registerSchema.safeParse({ ...validPayload, username: "user_1234567890" }).success).toBe(
+      true,
+    );
   });
 
   it("rejects invalid email addresses", () => {
-    const result = registerSchema.safeParse({ ...validPayload, email: "not-an-email" });
-    expect(result.success).toBe(false);
-    expect(result.error.issues[0].path).toEqual(["email"]);
-  });
-
-  it("rejects weak passwords", () => {
-    for (const password of ["short1", "onlyletters", "12345678"]) {
-      const result = registerSchema.safeParse({ ...validPayload, password });
-      expect(result.success).toBe(false);
-      expect(result.error.issues[0].path).toEqual(["password"]);
+    for (const email of [
+      "not-an-email",
+      "abc",
+      "abc@",
+      "abc@domain",
+      "abc@domain.",
+      "a b@c.com",
+      "test@@gmail.com",
+    ]) {
+      const result = registerSchema.safeParse({ ...validPayload, email });
+      expect(result.success, `Expected invalid for email=${email}`).toBe(false);
+      expect(result.error.issues[0].path).toEqual(["email"]);
     }
   });
 
-  it("enforces the 72-byte UTF-8 bcrypt limit on registration, reset, and security creation", () => {
-    const exact72Ascii = `a1${"b".repeat(70)}`;
-    expect(Buffer.byteLength(exact72Ascii, "utf8")).toBe(72);
-    expect(registerSchema.safeParse({ ...validPayload, password: exact72Ascii }).success).toBe(
+  it("rejects weak or out-of-range passwords (must be 8-15 chars)", () => {
+    for (const password of ["short1", "Pass123", "Pass123456789012", "onlyletters", "12345678"]) {
+      const result = registerSchema.safeParse({ ...validPayload, password });
+      expect(result.success, `Expected invalid for password=${password}`).toBe(false);
+      expect(result.error.issues[0].path).toEqual(["password"]);
+    }
+    expect(registerSchema.safeParse({ ...validPayload, password: "Password" + "1" }).success).toBe(
       true,
     );
+    expect(
+      registerSchema.safeParse({ ...validPayload, password: "Pass12345678901" }).success,
+    ).toBe(true);
+  });
 
-    const over72Ascii = `a1${"b".repeat(71)}`;
-    expect(Buffer.byteLength(over72Ascii, "utf8")).toBe(73);
-    const asciiRes = registerSchema.safeParse({ ...validPayload, password: over72Ascii });
+  it("enforces password length cap (15 chars) on registration, reset, and security creation", () => {
+    const over15Ascii = "Password12345678";
+    expect(over15Ascii.length).toBe(16);
+    const asciiRes = registerSchema.safeParse({ ...validPayload, password: over15Ascii });
     expect(asciiRes.success).toBe(false);
     expect(asciiRes.error.issues[0].path).toEqual(["password"]);
 
-    // 20 characters total, but 2 + 18*4 = 74 UTF-8 bytes
-    const over72Utf8 = `a1${"😀".repeat(18)}`;
-    expect(over72Utf8.length).toBe(38);
-    expect(Buffer.byteLength(over72Utf8, "utf8")).toBe(74);
-    expect(registerSchema.safeParse({ ...validPayload, password: over72Utf8 }).success).toBe(false);
     expect(
-      resetPasswordSchema.safeParse({ token: "reset-token", password: over72Utf8 }).success,
+      resetPasswordSchema.safeParse({ token: "reset-token", password: over15Ascii }).success,
     ).toBe(false);
     expect(
       createSecuritySchema.safeParse({
         username: "guard_01",
         email: "guard01@svit.edu.in",
-        password: over72Utf8,
+        password: over15Ascii,
       }).success,
     ).toBe(false);
   });

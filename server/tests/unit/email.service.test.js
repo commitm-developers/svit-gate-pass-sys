@@ -1,82 +1,86 @@
 import { describe, expect, it, vi } from "vitest";
 import { sendEmail, sendPasswordResetEmail } from "../../src/services/email.service.js";
 
+const smtpConfig = {
+  host: "smtp.gmail.com",
+  port: 465,
+  user: "sender@gmail.com",
+  pass: "abcdefghijklmnop",
+  from: "sender@gmail.com",
+};
+
 describe("email.service", () => {
-  it("dispatches via console provider without making network calls", async () => {
-    const fetchImpl = vi.fn();
+  it("dispatches via console provider without creating an SMTP transport", async () => {
+    const createTransport = vi.fn();
     const result = await sendEmail(
       { to: "student@svit.edu.in", subject: "Test", html: "<p>Hi</p>", text: "Hi" },
-      { provider: "console", from: "noreply@svit.edu.in", fetchImpl },
+      { provider: "console", from: "noreply@svit.edu.in", createTransport },
     );
 
     expect(result).toEqual({ provider: "console", id: "console-mock" });
-    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(createTransport).not.toHaveBeenCalled();
   });
 
-  it("dispatches via resend provider with Bearer auth and JSON payload", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ id: "re_123" }),
-    });
+  it("dispatches via smtp provider using Nodemailer", async () => {
+    const sendMail = vi.fn().mockResolvedValue({ messageId: "smtp_123" });
+    const createTransport = vi.fn().mockReturnValue({ sendMail });
 
     const result = await sendEmail(
       { to: "student@svit.edu.in", subject: "Reset", html: "<p>Link</p>", text: "Link" },
       {
-        provider: "resend",
-        apiKey: "re_test_key_placeholder",
-        from: "SVIT Gate Pass <noreply@svit.edu.in>",
-        fetchImpl,
+        provider: "smtp",
+        from: "SVIT Gate Pass <sender@gmail.com>",
+        smtp: smtpConfig,
+        createTransport,
       },
     );
 
-    expect(result).toEqual({ provider: "resend", id: "re_123" });
-    expect(fetchImpl).toHaveBeenCalledWith("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: "Bearer re_test_key_placeholder",
-        "Content-Type": "application/json",
+    expect(result).toEqual({ provider: "smtp", id: "smtp_123" });
+    expect(createTransport).toHaveBeenCalledWith({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      auth: {
+        user: "sender@gmail.com",
+        pass: "abcdefghijklmnop",
       },
-      body: JSON.stringify({
-        from: "SVIT Gate Pass <noreply@svit.edu.in>",
-        to: ["student@svit.edu.in"],
-        subject: "Reset",
-        html: "<p>Link</p>",
-        text: "Link",
-      }),
+    });
+    expect(sendMail).toHaveBeenCalledWith({
+      from: "SVIT Gate Pass <sender@gmail.com>",
+      to: "student@svit.edu.in",
+      subject: "Reset",
+      html: "<p>Link</p>",
+      text: "Link",
     });
   });
 
-  it("throws 500 when resend provider is selected without an API key", async () => {
+  it("throws 500 when smtp provider is selected without credentials", async () => {
     let caught;
     try {
       await sendEmail(
         { to: "student@svit.edu.in", subject: "Reset", html: "<p>Link</p>", text: "Link" },
-        { provider: "resend", apiKey: "", from: "noreply@svit.edu.in" },
+        { provider: "smtp", smtp: { host: "smtp.gmail.com", port: 465, user: "", pass: "" } },
       );
     } catch (err) {
       caught = err;
     }
 
     expect(caught?.status).toBe(500);
-    expect(caught?.message).toBe("Email provider is not configured");
+    expect(caught?.message).toMatch(/OTP_SMTP_USER/);
   });
 
-  it("throws 502 when resend API returns a non-OK response", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue({
-      ok: false,
-      status: 422,
-      text: async () => "Invalid domain",
-    });
+  it("throws 502 when SMTP delivery fails", async () => {
+    const sendMail = vi.fn().mockRejectedValue(new Error("Auth failed"));
+    const createTransport = vi.fn().mockReturnValue({ sendMail });
 
     let caught;
     try {
       await sendEmail(
         { to: "student@svit.edu.in", subject: "Reset", html: "<p>Link</p>", text: "Link" },
         {
-          provider: "resend",
-          apiKey: "re_test_key_placeholder",
-          from: "noreply@svit.edu.in",
-          fetchImpl,
+          provider: "smtp",
+          smtp: smtpConfig,
+          createTransport,
         },
       );
     } catch (err) {
@@ -88,10 +92,8 @@ describe("email.service", () => {
   });
 
   it("sendPasswordResetEmail includes resetUrl in both text and html bodies", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ id: "re_reset_1" }),
-    });
+    const sendMail = vi.fn().mockResolvedValue({ messageId: "smtp_reset_1" });
+    const createTransport = vi.fn().mockReturnValue({ sendMail });
 
     await sendPasswordResetEmail(
       {
@@ -100,24 +102,21 @@ describe("email.service", () => {
         resetUrl: "http://localhost:5173/reset-password?token=abc123",
       },
       {
-        provider: "resend",
-        apiKey: "re_test_key_placeholder",
-        from: "noreply@svit.edu.in",
-        fetchImpl,
+        provider: "smtp",
+        smtp: smtpConfig,
+        createTransport,
       },
     );
 
-    const body = JSON.parse(fetchImpl.mock.calls[0][1].body);
-    expect(body.subject).toMatch(/reset/i);
-    expect(body.text).toContain("http://localhost:5173/reset-password?token=abc123");
-    expect(body.html).toContain("http://localhost:5173/reset-password?token=abc123");
+    const mail = sendMail.mock.calls[0][0];
+    expect(mail.subject).toMatch(/reset/i);
+    expect(mail.text).toContain("http://localhost:5173/reset-password?token=abc123");
+    expect(mail.html).toContain("http://localhost:5173/reset-password?token=abc123");
   });
 
   it("sendPasswordResetEmail escapes HTML characters in user name", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ id: "re_reset_2" }),
-    });
+    const sendMail = vi.fn().mockResolvedValue({ messageId: "smtp_reset_2" });
+    const createTransport = vi.fn().mockReturnValue({ sendMail });
 
     await sendPasswordResetEmail(
       {
@@ -126,15 +125,14 @@ describe("email.service", () => {
         resetUrl: "http://localhost:5173/reset-password?token=abc123",
       },
       {
-        provider: "resend",
-        apiKey: "re_test_key_placeholder",
-        from: "noreply@svit.edu.in",
-        fetchImpl,
+        provider: "smtp",
+        smtp: smtpConfig,
+        createTransport,
       },
     );
 
-    const body = JSON.parse(fetchImpl.mock.calls[0][1].body);
-    expect(body.html).not.toContain("<script>");
-    expect(body.html).toContain("&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;");
+    const mail = sendMail.mock.calls[0][0];
+    expect(mail.html).not.toContain("<script>");
+    expect(mail.html).toContain("&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;");
   });
 });
