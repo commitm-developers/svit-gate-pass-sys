@@ -376,7 +376,7 @@ export default function StudentProfileForm() {
       ) : (
         <form className="form-stack" onSubmit={handleSaveDocuments} noValidate>
           <div className="profile-fields">
-            <CameraCapture
+            <
               onCapture={handlePhotoCapture}
               onRetake={handlePhotoRetake}
               existingPhotoUrl={photoCleared ? "" : profile?.livePhoto?.url || ""}
