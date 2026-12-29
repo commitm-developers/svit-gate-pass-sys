@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const PHONE_PATTERN = /^\+?[0-9]{10,15}$/;
+const PHONE_PATTERN = /^[0-9]{10}$/;
 const ENROLLMENT_PATTERN = /^[A-Za-z0-9/_-]+$/;
 
 export const updateProfileSchema = z
@@ -14,12 +14,12 @@ export const updateProfileSchema = z
     phone: z
       .string()
       .trim()
-      .regex(PHONE_PATTERN, "Phone number must be 10 to 15 digits")
+      .regex(PHONE_PATTERN, "Phone number must be exactly 10 digits")
       .optional(),
     parentPhone: z
       .string()
       .trim()
-      .regex(PHONE_PATTERN, "Parent phone number must be 10 to 15 digits")
+      .regex(PHONE_PATTERN, "Parent phone number must be exactly 10 digits")
       .optional(),
     permanentAddress: z
       .string()
@@ -47,8 +47,8 @@ export const updateProfileSchema = z
     year: z.coerce
       .number({ error: "Year must be a number" })
       .int("Year must be an integer")
-      .min(1, "Year must be between 1 and 6")
-      .max(6, "Year must be between 1 and 6")
+      .min(1, "Year must be between 1 and 4")
+      .max(4, "Year must be between 1 and 4")
       .optional(),
     hostelBlock: z
       .string()

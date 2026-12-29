@@ -4,6 +4,7 @@ export const ROUTES = Object.freeze({
   REGISTER: "/register",
   FORGOT_PASSWORD: "/forgot-password",
   RESET_PASSWORD: "/reset-password",
+  VERIFY_EMAIL: "/verify-email",
   NOT_FOUND: "/not-found",
   STUDENT: "/student",
   PROFILE: "/student/profile",

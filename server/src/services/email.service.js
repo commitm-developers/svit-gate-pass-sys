@@ -1,21 +1,21 @@
+import nodemailer from "nodemailer";
 import { env } from "../config/env.js";
 import { ERROR_CODES } from "../constants/errorCodes.js";
 import { AppError } from "../utils/AppError.js";
 import { logger } from "../utils/logger.js";
 
-const RESEND_API_URL = "https://api.resend.com/emails";
-
 /**
- * Sends an email through the configured provider ("console" or "resend").
- * Supports dependency injection of provider options and fetch for testing.
+ * Sends an email through the configured provider ("console" or "smtp").
+ * Reuses the OTP_SMTP_* Nodemailer settings for SMTP delivery.
+ * Supports dependency injection of provider options and createTransport for testing.
  */
 export async function sendEmail(
   { to, subject, html, text },
   {
     provider = env.email.provider,
-    apiKey = env.email.resendApiKey,
-    from = env.email.from,
-    fetchImpl = globalThis.fetch,
+    from = env.email.from || env.emailOtp.smtp.from || env.emailOtp.smtp.user,
+    smtp = env.emailOtp.smtp,
+    createTransport = nodemailer.createTransport,
   } = {},
 ) {
   if (provider === "console") {
@@ -23,34 +23,40 @@ export async function sendEmail(
     return { provider: "console", id: "console-mock" };
   }
 
-  if (provider === "resend") {
-    if (!apiKey) {
-      throw new AppError(500, ERROR_CODES.INTERNAL_ERROR, "Email provider is not configured");
+  if (provider === "smtp") {
+    const host = smtp?.host;
+    const port = Number(smtp?.port);
+    const user = smtp?.user;
+    const pass = smtp?.pass;
+
+    if (!user || !pass) {
+      throw new AppError(
+        500,
+        ERROR_CODES.INTERNAL_ERROR,
+        "Email SMTP provider is not configured. Please set OTP_SMTP_USER and OTP_SMTP_PASS.",
+      );
     }
 
-    const response = await fetchImpl(RESEND_API_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from,
-        to: [to],
+    const transporter = createTransport({
+      host,
+      port,
+      secure: port === 465,
+      auth: { user, pass },
+    });
+
+    try {
+      const info = await transporter.sendMail({
+        from: from || user,
+        to,
         subject,
         html,
         text,
-      }),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text().catch(() => "");
-      logger.error({ status: response.status, errorText }, "Resend email delivery failed");
+      });
+      return { provider: "smtp", id: info?.messageId || null };
+    } catch (error) {
+      logger.error({ err: error?.message, to, subject }, "SMTP email delivery failed");
       throw new AppError(502, ERROR_CODES.INTERNAL_ERROR, "Failed to send email");
     }
-
-    const payload = await response.json().catch(() => ({}));
-    return { provider: "resend", id: payload?.id || null };
   }
 
   throw new AppError(500, ERROR_CODES.INTERNAL_ERROR, `Unsupported email provider: ${provider}`);

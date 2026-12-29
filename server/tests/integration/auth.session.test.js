@@ -49,6 +49,7 @@ describe("Auth session endpoints", () => {
       name: "Session Student",
       role: ROLES.STUDENT,
       isActive: true,
+      isEmailVerified: true,
     });
   }
 

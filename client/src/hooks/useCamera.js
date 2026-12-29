@@ -95,6 +95,17 @@ export function useCamera({ facingMode = "user" } = {}) {
   }, [facingMode]);
 
   useEffect(() => {
+    const videoEl = videoRef.current;
+    if (!videoEl || !stream) return;
+    if (videoEl.srcObject !== stream) {
+      videoEl.playsInline = true;
+      videoEl.muted = true;
+      videoEl.srcObject = stream;
+      videoEl.play?.().catch(() => {});
+    }
+  }, [stream]);
+
+  useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;

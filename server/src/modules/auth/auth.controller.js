@@ -11,12 +11,22 @@ import {
 import { parseCookies } from "../../middleware/auth.middleware.js";
 
 export async function register(req, res) {
-  const { user, token } = await registerStudent(req.body);
+  const result = await registerStudent(req.body);
 
-  res.cookie(AUTH_COOKIE_NAME, token, getAuthCookieOptions());
-  res.status(201).json({
+  if (result.requiresEmailVerification) {
+    return res.status(201).json({
+      success: true,
+      data: {
+        requiresEmailVerification: true,
+        email: result.email,
+      },
+    });
+  }
+
+  res.cookie(AUTH_COOKIE_NAME, result.token, getAuthCookieOptions());
+  return res.status(201).json({
     success: true,
-    data: { user },
+    data: { user: result.user },
   });
 }
 

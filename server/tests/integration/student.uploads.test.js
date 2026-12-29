@@ -68,6 +68,7 @@ describe("Student profile photo/certificate uploads", () => {
       name: "Test User",
       role: ROLES.STUDENT,
       isActive: true,
+      isEmailVerified: true,
       ...overrides,
     });
 
