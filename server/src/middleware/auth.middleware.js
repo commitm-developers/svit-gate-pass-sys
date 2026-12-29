@@ -67,6 +67,16 @@ export async function authenticate(req, _res, next) {
       return next(new AppError(401, ERROR_CODES.UNAUTHORIZED, "Session has been revoked"));
     }
 
+    if (env.enableEmailOtp && !user.isEmailVerified) {
+      return next(
+        new AppError(
+          403,
+          ERROR_CODES.EMAIL_NOT_VERIFIED,
+          "Please verify your email before logging in",
+        ),
+      );
+    }
+
     req.user = user.toJSON();
     return next();
   } catch (error) {

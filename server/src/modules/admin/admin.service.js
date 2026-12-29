@@ -34,6 +34,7 @@ export async function createSecurityAccount({ username, email, password, name })
     ...(name !== undefined ? { name } : {}),
     role: ROLES.SECURITY,
     isActive: true,
+    isEmailVerified: true,
   });
 
   return user.toJSON();

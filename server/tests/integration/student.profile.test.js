@@ -42,6 +42,7 @@ describe("Student profile API (/api/v1/profile)", () => {
       name: "Aarav Patel",
       role: ROLES.STUDENT,
       isActive: true,
+      isEmailVerified: true,
       ...overrides,
     });
 
@@ -232,6 +233,67 @@ describe("Student profile API (/api/v1/profile)", () => {
 
       expect(conflict.status).toBe(409);
       expect(conflict.body.error.code).toBe(ERROR_CODES.DUPLICATE_VALUE);
+    });
+
+    it("enforces exact 10-digit phone numbers (rejects <10, >10, and non-digits with 400)", async () => {
+      const { cookie } = await createAndAuthUser();
+
+      for (const invalidPhone of ["123456789", "12345678901", "+919876543210", "98765abcde"]) {
+        const res = await request(app)
+          .put("/api/v1/profile")
+          .set("Cookie", cookie)
+          .send({ phone: invalidPhone });
+        expect(res.status, `Expected 400 for phone=${invalidPhone}`).toBe(400);
+        expect(res.body.error.code).toBe(ERROR_CODES.VALIDATION_ERROR);
+      }
+
+      const validRes = await request(app)
+        .put("/api/v1/profile")
+        .set("Cookie", cookie)
+        .send({ phone: "9876543210" });
+      expect(validRes.status).toBe(200);
+      expect(validRes.body.data.profile.phone).toBe("9876543210");
+    });
+
+    it("returns 409 when phone number is already registered by another student, and allows self-update with same phone", async () => {
+      const studentA = await createAndAuthUser({ username: "ph_1", email: "ph1@svit.edu.in" });
+      const studentB = await createAndAuthUser({ username: "ph_2", email: "ph2@svit.edu.in" });
+      const studentC = await createAndAuthUser({ username: "ph_3", email: "ph3@svit.edu.in" });
+
+      // Two incomplete profiles without a phone number do not collide (sparse unique index).
+      const noPhoneB = await request(app)
+        .put("/api/v1/profile")
+        .set("Cookie", studentB.cookie)
+        .send({ roomNumber: "102" });
+      const noPhoneC = await request(app)
+        .put("/api/v1/profile")
+        .set("Cookie", studentC.cookie)
+        .send({ roomNumber: "103" });
+      expect(noPhoneB.status).toBe(200);
+      expect(noPhoneC.status).toBe(200);
+
+      const firstSave = await request(app)
+        .put("/api/v1/profile")
+        .set("Cookie", studentA.cookie)
+        .send({ phone: "9123456789" });
+      expect(firstSave.status).toBe(200);
+
+      // Re-saving own existing phone number succeeds.
+      const selfResave = await request(app)
+        .put("/api/v1/profile")
+        .set("Cookie", studentA.cookie)
+        .send({ phone: "9123456789", roomNumber: "205" });
+      expect(selfResave.status).toBe(200);
+      expect(selfResave.body.data.profile.phone).toBe("9123456789");
+
+      // Another student claiming the same phone number is rejected with 409.
+      const duplicate = await request(app)
+        .put("/api/v1/profile")
+        .set("Cookie", studentB.cookie)
+        .send({ phone: "9123456789" });
+      expect(duplicate.status).toBe(409);
+      expect(duplicate.body.error.code).toBe(ERROR_CODES.DUPLICATE_VALUE);
+      expect(duplicate.body.error.message).toBe("Phone number is already registered");
     });
   });
 });

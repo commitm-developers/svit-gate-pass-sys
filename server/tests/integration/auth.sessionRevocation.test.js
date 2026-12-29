@@ -38,6 +38,7 @@ describe("JWT session revocation (tokenVersion)", () => {
       name: "Revoke Student",
       role: ROLES.STUDENT,
       isActive: true,
+      isEmailVerified: true,
       ...overrides,
     });
   }

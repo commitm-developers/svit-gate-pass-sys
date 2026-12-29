@@ -57,6 +57,7 @@ describe("ScanLog audit logging", () => {
       name: "Test User",
       role: ROLES.STUDENT,
       isActive: true,
+      isEmailVerified: true,
       ...overrides,
     });
 

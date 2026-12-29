@@ -6,6 +6,7 @@ import { ERROR_CODES } from "../../constants/errorCodes.js";
 import { ROLES } from "../../constants/roles.js";
 import { sendPasswordResetEmail } from "../../services/email.service.js";
 import { AppError } from "../../utils/AppError.js";
+import { sendOtp } from "../email-otp/emailOtp.service.js";
 import { User } from "./user.model.js";
 
 export const BCRYPT_SALT_ROUNDS = 10;
@@ -89,6 +90,18 @@ export async function registerStudent({ username, email, password, name }) {
 
   const passwordHash = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
 
+  if (env.enableEmailOtp) {
+    await sendOtp(email, {
+      pendingUser: {
+        username,
+        name: name ?? "",
+        passwordHash,
+        role: ROLES.STUDENT,
+      },
+    });
+    return { requiresEmailVerification: true, email };
+  }
+
   const user = await User.create({
     username,
     email,
@@ -120,6 +133,14 @@ export async function loginUser({ identifier, password }) {
       403,
       ERROR_CODES.FORBIDDEN,
       "Account is inactive. Please contact an administrator.",
+    );
+  }
+
+  if (env.enableEmailOtp && !user.isEmailVerified) {
+    throw new AppError(
+      403,
+      ERROR_CODES.EMAIL_NOT_VERIFIED,
+      "Please verify your email before logging in",
     );
   }
 
