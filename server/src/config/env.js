@@ -87,12 +87,11 @@ const baseSchema = z.object({
       .min(0)
       .default(60 * 60 * 1000),
   ),
-  EMAIL_PROVIDER: z.preprocess(emptyToUndefined, z.enum(["console", "resend"]).default("console")),
-  RESEND_API_KEY: z.string().optional(),
-  EMAIL_FROM: z.preprocess(
-    emptyToUndefined,
-    z.string().trim().min(1).default("SVIT Gate Pass <onboarding@resend.dev>"),
-  ),
+  MAIL_HOST: z.preprocess(emptyToUndefined, z.string().trim().optional()),
+  MAIL_PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().default(587)),
+  MAIL_USER: z.preprocess(emptyToUndefined, z.string().trim().optional()),
+  MAIL_PASS: z.preprocess(emptyToUndefined, z.string().optional()),
+  MAIL_FROM: z.preprocess(emptyToUndefined, z.string().trim().optional()),
   PASSWORD_RESET_TOKEN_TTL_MS: z.preprocess(
     emptyToUndefined,
     z.coerce
@@ -208,10 +207,12 @@ export const env = Object.freeze({
   passOverdueGraceMs: data.PASS_OVERDUE_GRACE_MS,
   passMaxDurationMs: data.PASS_MAX_DURATION_MS,
   passEarlyCheckinMs: data.PASS_EARLY_CHECKIN_MS,
-  email: Object.freeze({
-    provider: data.EMAIL_PROVIDER,
-    resendApiKey: data.RESEND_API_KEY || "",
-    from: data.EMAIL_FROM,
+  mail: Object.freeze({
+    host: data.MAIL_HOST || "",
+    port: data.MAIL_PORT,
+    user: data.MAIL_USER || "",
+    pass: data.MAIL_PASS || "",
+    from: data.MAIL_FROM || data.MAIL_USER || "",
   }),
   passwordResetTokenTtlMs: data.PASSWORD_RESET_TOKEN_TTL_MS,
   requireProfileVerification: data.REQUIRE_PROFILE_VERIFICATION === "true",
