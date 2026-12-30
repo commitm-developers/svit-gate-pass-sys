@@ -309,7 +309,9 @@ export default function StudentProfileForm() {
                 inputMode="numeric"
                 maxLength={10}
                 value={values.phone}
-                onChange={(e) => updateField("phone", e.target.value.replace(/\D/g, "").slice(0, 10))}
+                onChange={(e) =>
+                  updateField("phone", e.target.value.replace(/\D/g, "").slice(0, 10))
+                }
                 error={fieldErrors.phone}
                 placeholder="10-digit mobile number"
                 required
@@ -377,7 +379,7 @@ export default function StudentProfileForm() {
       ) : (
         <form className="form-stack" onSubmit={handleSaveDocuments} noValidate>
           <div className="profile-fields">
-            <
+            <LivenessCamera
               onCapture={handlePhotoCapture}
               onRetake={handlePhotoRetake}
               existingPhotoUrl={photoCleared ? "" : profile?.livePhoto?.url || ""}
@@ -394,7 +396,10 @@ export default function StudentProfileForm() {
             <FeeReceiptVerification />
           </div>
 
-          {completion.isComplete && !photoCleared && !pendingPhotoFile && !pendingCertificateFile ? (
+          {completion.isComplete &&
+          !photoCleared &&
+          !pendingPhotoFile &&
+          !pendingCertificateFile ? (
             <div className="profile-complete-banner" role="status">
               <p>Your profile is 100% complete. You can now request a gate pass.</p>
               <Link to={ROUTES.CREATE_PASS}>Request a gate pass</Link>

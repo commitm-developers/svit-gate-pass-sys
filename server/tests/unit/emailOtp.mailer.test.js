@@ -2,76 +2,67 @@ import { describe, expect, it, vi } from "vitest";
 import { sendOtpEmail } from "../../src/modules/email-otp/emailOtp.mailer.js";
 
 describe("emailOtp.mailer", () => {
-  it("throws 500 when OTP_SMTP_USER or OTP_SMTP_PASS is missing", async () => {
+  it("throws 500 when Brevo credentials are missing", async () => {
     let caught;
     try {
       await sendOtpEmail("student@svit.edu.in", "123456", {
-        user: "",
-        pass: "",
+        provider: "brevo",
+        from: "",
+        brevo: { apiKey: "" },
       });
-    } catch (error) {
-      caught = error;
+    } catch (err) {
+      caught = err;
     }
 
     expect(caught?.status).toBe(500);
-    expect(caught?.message).toMatch(/OTP_SMTP_USER/);
+    expect(caught?.message).toMatch(/BREVO_API_KEY/);
   });
 
-  it("creates an SSL transport for port 465 and sends OTP email with expiry", async () => {
-    const sendMail = vi.fn().mockResolvedValue({ messageId: "msg-465" });
-    const createTransport = vi.fn().mockReturnValue({ sendMail });
+  it("sends OTP email via Brevo HTTP API", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ messageId: "brevo-otp-1" }),
+    });
 
-    const result = await sendOtpEmail("student@svit.edu.in", "482910", {
-      host: "smtp.gmail.com",
-      port: 465,
-      user: "sender@gmail.com",
-      pass: "abcdefghijklmnop",
-      from: "sender@gmail.com",
+    const result = await sendOtpEmail("student@svit.edu.in", "123456", {
+      provider: "brevo",
+      from: "noreply@svit.edu.in",
+      brevo: { apiKey: "xkeysib-test-placeholder" },
       expiryMinutes: 5,
-      createTransport,
+      fetchImpl,
     });
 
-    expect(result).toEqual({ messageId: "msg-465" });
-    expect(createTransport).toHaveBeenCalledWith({
-      host: "smtp.gmail.com",
-      port: 465,
-      secure: true,
-      auth: {
-        user: "sender@gmail.com",
-        pass: "abcdefghijklmnop",
-      },
-    });
-    expect(sendMail).toHaveBeenCalledWith(
-      expect.objectContaining({
-        from: "sender@gmail.com",
-        to: "student@svit.edu.in",
-        subject: "Verify your SVIT Gate Pass email",
-        text: expect.stringContaining("482910"),
-        html: expect.stringContaining("482910"),
-      }),
-    );
-    expect(sendMail.mock.calls[0][0].text).toContain("5 minutes");
+    expect(result).toEqual({ provider: "brevo", id: "brevo-otp-1" });
+    const body = JSON.parse(fetchImpl.mock.calls[0][1].body);
+    expect(body.to).toEqual([{ email: "student@svit.edu.in" }]);
+    expect(body.subject).toMatch(/verify/i);
+    expect(body.textContent).toContain("123456");
+    expect(body.textContent).toContain("5 minutes");
+    expect(body.htmlContent).toContain("123456");
   });
 
-  it("uses secure: false when port is 587", async () => {
-    const sendMail = vi.fn().mockResolvedValue({ messageId: "msg-587" });
-    const createTransport = vi.fn().mockReturnValue({ sendMail });
-
-    await sendOtpEmail("student@svit.edu.in", "112233", {
-      host: "smtp.gmail.com",
-      port: 587,
-      user: "sender@gmail.com",
-      pass: "abcdefghijklmnop",
-      from: "sender@gmail.com",
-      expiryMinutes: 10,
-      createTransport,
+  it("sends OTP email via AWS SES v2 API", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ MessageId: "ses-otp-1" }),
     });
 
-    expect(createTransport).toHaveBeenCalledWith(
-      expect.objectContaining({
-        port: 587,
-        secure: false,
-      }),
-    );
+    const result = await sendOtpEmail("student@svit.edu.in", "654321", {
+      provider: "ses",
+      from: "noreply@svit.edu.in",
+      ses: {
+        region: "ap-south-1",
+        accessKeyId: "AKIATESTPLACEHOLDER",
+        secretAccessKey: "secret-test-placeholder",
+      },
+      expiryMinutes: 10,
+      fetchImpl,
+    });
+
+    expect(result).toEqual({ provider: "ses", id: "ses-otp-1" });
+    const body = JSON.parse(fetchImpl.mock.calls[0][1].body);
+    expect(body.Destination.ToAddresses).toEqual(["student@svit.edu.in"]);
+    expect(body.Content.Simple.Body.Text.Data).toContain("654321");
+    expect(body.Content.Simple.Body.Text.Data).toContain("10 minutes");
   });
 });

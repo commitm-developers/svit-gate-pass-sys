@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PassForm from "../src/features/gatepass/components/PassForm.jsx";
+import { toIstDateTimeInputValue } from "../src/utils/ist.js";
 import { createPass } from "../src/features/gatepass/api.js";
 import { useProfile } from "../src/features/profile/hooks/useProfile.js";
 import { useAuth } from "../src/features/auth/hooks/useAuth.js";
@@ -35,8 +36,7 @@ const COMPLETE_PROFILE = {
 };
 
 function toInputValue(date) {
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return toIstDateTimeInputValue(date);
 }
 
 function renderForm({ onSuccess } = {}) {

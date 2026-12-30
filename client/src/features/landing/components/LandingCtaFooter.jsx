@@ -60,8 +60,16 @@ export default function LandingCtaFooter({ dashboardRoute = null }) {
             <Link to="/features" target="_blank" rel="noopener noreferrer">
               Features
             </Link>
+            <Link to="/about" target="_blank" rel="noopener noreferrer">
+              About Us
+            </Link>
+            <Link to="/contact" target="_blank" rel="noopener noreferrer">
+              Contact Us
+            </Link>
             <Link to={ROUTES.LOGIN}>Sign in</Link>
             <Link to={ROUTES.REGISTER}>Register</Link>
+            <Link to={ROUTES.HOW_IT_WORKS}>How it works</Link>
+            <Link to={ROUTES.PRIVACY_POLICY}>Privacy Policy</Link>
           </nav>
 
           <p className="lp-footer-copy">© {year} SVIT Gate Pass System</p>

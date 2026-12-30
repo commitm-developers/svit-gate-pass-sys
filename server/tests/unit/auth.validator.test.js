@@ -76,9 +76,9 @@ describe("registerSchema", () => {
     expect(registerSchema.safeParse({ ...validPayload, password: "Password" + "1" }).success).toBe(
       true,
     );
-    expect(
-      registerSchema.safeParse({ ...validPayload, password: "Pass12345678901" }).success,
-    ).toBe(true);
+    expect(registerSchema.safeParse({ ...validPayload, password: "Pass12345678901" }).success).toBe(
+      true,
+    );
   });
 
   it("enforces password length cap (15 chars) on registration, reset, and security creation", () => {

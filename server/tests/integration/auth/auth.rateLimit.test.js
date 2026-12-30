@@ -82,38 +82,34 @@ describe("Auth rate limiting", () => {
     expect(blocked.headers["retry-after"]).toBeDefined();
   });
 
-  it(
-    "allows registration requests within limit and returns 429 with standard error shape when exceeded",
-    async () => {
-      for (let i = 0; i < env.authRateLimit.registerMax; i += 1) {
-        const res = await request(app)
-          .post("/api/v1/auth/register")
-          .send({
-            username: `reg_user_${i}`,
-            email: `reg_user_${i}@svit.edu.in`,
-            password: "Password123",
-          });
-        expect(res.status).toBe(201);
-      }
+  it("allows registration requests within limit and returns 429 with standard error shape when exceeded", async () => {
+    for (let i = 0; i < env.authRateLimit.registerMax; i += 1) {
+      const res = await request(app)
+        .post("/api/v1/auth/register")
+        .send({
+          username: `reg_user_${i}`,
+          email: `reg_user_${i}@svit.edu.in`,
+          password: "Password123",
+        });
+      expect(res.status).toBe(201);
+    }
 
-      const blocked = await request(app).post("/api/v1/auth/register").send({
-        username: "reg_user_extra",
-        email: "reg_user_extra@svit.edu.in",
-        password: "Password123",
-      });
+    const blocked = await request(app).post("/api/v1/auth/register").send({
+      username: "reg_user_extra",
+      email: "reg_user_extra@svit.edu.in",
+      password: "Password123",
+    });
 
-      expect(blocked.status).toBe(429);
-      expect(blocked.body).toEqual({
-        success: false,
-        error: {
-          code: "RATE_LIMITED",
-          message: "Too many registration attempts. Please try again later.",
-        },
-      });
-      expect(blocked.headers["retry-after"]).toBeDefined();
-    },
-    20_000,
-  );
+    expect(blocked.status).toBe(429);
+    expect(blocked.body).toEqual({
+      success: false,
+      error: {
+        code: "RATE_LIMITED",
+        message: "Too many registration attempts. Please try again later.",
+      },
+    });
+    expect(blocked.headers["retry-after"]).toBeDefined();
+  }, 20_000);
 
   it("resets rate limits after the configured window elapses", async () => {
     vi.useFakeTimers({ now: 1_700_000_000_000, toFake: ["Date"] });

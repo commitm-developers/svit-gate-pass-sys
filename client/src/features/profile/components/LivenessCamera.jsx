@@ -514,12 +514,7 @@ export default function LivenessCamera({
       <div className="camera-actions liveness-actions">
         {capturedUrl ? (
           <>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={handleRetake}
-              disabled={isUploading}
-            >
+            <Button type="button" variant="secondary" onClick={handleRetake} disabled={isUploading}>
               <RefreshCw size={16} aria-hidden="true" />
               <span>Retake</span>
             </Button>

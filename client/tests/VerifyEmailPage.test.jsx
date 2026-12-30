@@ -21,7 +21,12 @@ function LoginStub() {
   return <div>{location.state?.message || "login page"}</div>;
 }
 
-function renderVerifyPage(initialEntry = { pathname: "/verify-email", state: { email: "student@svit.edu.in", fromRegister: true } }) {
+function renderVerifyPage(
+  initialEntry = {
+    pathname: "/verify-email",
+    state: { email: "student@svit.edu.in", fromRegister: true },
+  },
+) {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
@@ -75,7 +80,9 @@ describe("VerifyEmailPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /^verify$/i }));
 
-    expect(await screen.findByText(/please enter the 6-digit verification code/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/please enter the 6-digit verification code/i),
+    ).toBeInTheDocument();
     expect(verifyOtp).not.toHaveBeenCalled();
 
     verifyOtp.mockRejectedValue({

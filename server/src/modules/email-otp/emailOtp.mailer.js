@@ -1,40 +1,13 @@
-import nodemailer from "nodemailer";
 import { env } from "../../config/env.js";
-import { ERROR_CODES } from "../../constants/errorCodes.js";
-import { AppError } from "../../utils/AppError.js";
-
-function getSmtpConfig(overrides = {}) {
-  const host = overrides.host ?? env.emailOtp.smtp.host;
-  const port = Number(overrides.port ?? env.emailOtp.smtp.port);
-  const user = overrides.user ?? env.emailOtp.smtp.user;
-  const pass = overrides.pass ?? env.emailOtp.smtp.pass;
-  const from = overrides.from ?? (env.emailOtp.smtp.from || user);
-  const expiryMinutes = overrides.expiryMinutes ?? env.emailOtp.expiryMinutes;
-  return { host, port, user, pass, from, expiryMinutes };
-}
+import { sendEmail } from "../../services/email.service.js";
 
 /**
- * Sends a 6-digit registration OTP email using Nodemailer (Gmail SMTP).
- * Isolated to the email-otp module so existing email.service.js flows stay untouched.
+ * Sends a 6-digit registration OTP email using the unified HTTP email service
+ * (Brevo / AWS SES / console — no nodemailer dependency).
  */
 export async function sendOtpEmail(toEmail, otp, options = {}) {
-  const { host, port, user, pass, from, expiryMinutes } = getSmtpConfig(options);
-
-  if (!user || !pass) {
-    throw new AppError(
-      500,
-      ERROR_CODES.INTERNAL_ERROR,
-      "OTP SMTP is not configured. Please set OTP_SMTP_USER and OTP_SMTP_PASS.",
-    );
-  }
-
-  const createTransport = options.createTransport ?? nodemailer.createTransport;
-  const transporter = createTransport({
-    host,
-    port,
-    secure: port === 465,
-    auth: { user, pass },
-  });
+  const expiryMinutes = options.expiryMinutes ?? env.emailOtp.expiryMinutes;
+  const from = options.from ?? (env.emailOtp.from || env.email.from);
 
   const subject = "Verify your SVIT Gate Pass email";
   const text = [
@@ -50,11 +23,11 @@ export async function sendOtpEmail(toEmail, otp, options = {}) {
     `<p>This code expires in ${expiryMinutes} minutes. If you did not create an account, you can ignore this email.</p>`,
   ].join("");
 
-  return transporter.sendMail({
-    from,
-    to: toEmail,
-    subject,
-    text,
-    html,
-  });
+  return sendEmail(
+    { to: toEmail, subject, text, html },
+    {
+      ...options,
+      from,
+    },
+  );
 }
