@@ -88,10 +88,23 @@ const baseSchema = z.object({
       .default(60 * 60 * 1000),
   ),
   EMAIL_PROVIDER: z.preprocess(
-    (value) => (value === "" || value === "resend" ? undefined : value),
-    z.enum(["console", "smtp"]).default("smtp"),
+    (value) => (value === "" || value === "resend" || value === "smtp" ? undefined : value),
+    z.enum(["console", "brevo", "ses"]).default("console"),
   ),
   EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().trim().optional()),
+  EMAIL_FROM_NAME: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1).default("SVIT Gate Pass"),
+  ),
+  BREVO_API_KEY: z.preprocess(emptyToUndefined, z.string().trim().optional()),
+  BREVO_API_URL: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().url().default("https://api.brevo.com/v3/smtp/email"),
+  ),
+  AWS_SES_REGION: z.preprocess(emptyToUndefined, z.string().trim().min(1).default("ap-south-1")),
+  AWS_SES_ACCESS_KEY_ID: z.preprocess(emptyToUndefined, z.string().trim().optional()),
+  AWS_SES_SECRET_ACCESS_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
+  AWS_SES_SESSION_TOKEN: z.preprocess(emptyToUndefined, z.string().optional()),
   PASSWORD_RESET_TOKEN_TTL_MS: z.preprocess(
     emptyToUndefined,
     z.coerce
@@ -105,22 +118,12 @@ const baseSchema = z.object({
     z.enum(["true", "false"]).optional(),
   ),
   ENABLE_EMAIL_OTP: z.preprocess(emptyToUndefined, z.enum(["true", "false"]).optional()),
-  OTP_EXPIRY_MINUTES: z.preprocess(
-    emptyToUndefined,
-    z.coerce.number().int().positive().default(5),
-  ),
+  OTP_EXPIRY_MINUTES: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().default(5)),
   OTP_MAX_ATTEMPTS: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().default(5)),
   OTP_RESEND_COOLDOWN_SECONDS: z.preprocess(
     emptyToUndefined,
     z.coerce.number().int().positive().default(60),
   ),
-  OTP_SMTP_HOST: z.preprocess(
-    emptyToUndefined,
-    z.string().trim().min(1).default("smtp.gmail.com"),
-  ),
-  OTP_SMTP_PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().default(465)),
-  OTP_SMTP_USER: z.preprocess(emptyToUndefined, z.string().trim().optional()),
-  OTP_SMTP_PASS: z.preprocess(emptyToUndefined, z.string().optional()),
   OTP_EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().trim().optional()),
 });
 
@@ -228,7 +231,18 @@ export const env = Object.freeze({
   passEarlyCheckinMs: data.PASS_EARLY_CHECKIN_MS,
   email: Object.freeze({
     provider: data.EMAIL_PROVIDER,
-    from: data.EMAIL_FROM || data.OTP_EMAIL_FROM || data.OTP_SMTP_USER || "",
+    from: data.EMAIL_FROM || data.OTP_EMAIL_FROM || "",
+    fromName: data.EMAIL_FROM_NAME,
+    brevo: Object.freeze({
+      apiKey: data.BREVO_API_KEY || "",
+      apiUrl: data.BREVO_API_URL,
+    }),
+    ses: Object.freeze({
+      region: data.AWS_SES_REGION,
+      accessKeyId: data.AWS_SES_ACCESS_KEY_ID || "",
+      secretAccessKey: data.AWS_SES_SECRET_ACCESS_KEY || "",
+      sessionToken: data.AWS_SES_SESSION_TOKEN || "",
+    }),
   }),
   passwordResetTokenTtlMs: data.PASSWORD_RESET_TOKEN_TTL_MS,
   requireProfileVerification: data.REQUIRE_PROFILE_VERIFICATION === "true",
@@ -237,12 +251,6 @@ export const env = Object.freeze({
     expiryMinutes: data.OTP_EXPIRY_MINUTES,
     maxAttempts: data.OTP_MAX_ATTEMPTS,
     resendCooldownSeconds: data.OTP_RESEND_COOLDOWN_SECONDS,
-    smtp: Object.freeze({
-      host: data.OTP_SMTP_HOST,
-      port: data.OTP_SMTP_PORT,
-      user: data.OTP_SMTP_USER || "",
-      pass: data.OTP_SMTP_PASS || "",
-      from: data.OTP_EMAIL_FROM || data.OTP_SMTP_USER || "",
-    }),
+    from: data.OTP_EMAIL_FROM || data.EMAIL_FROM || "",
   }),
 });
