@@ -16,7 +16,7 @@ import {
 import { sgpsLogo } from "../../assets/index.js";
 import { ROUTES } from "../../constants/routes.js";
 
-const supportEmails = ["prashant.commitm@gmail.com", "sushant.commitm@gmail.com"];
+const supportEmails = ["commitmdevelopers@gmail.com"];
 const supportPhones = ["+91 96379 96827", "+91 99211 95085"];
 const college = "Sir Visvesvaraya Institute of Technology, Chincholi";
 const address = "Tal. Sinnar, Dist. Nashik, Maharashtra 422102, India";
