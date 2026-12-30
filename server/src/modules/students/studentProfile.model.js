@@ -112,6 +112,10 @@ const studentProfileSchema = new mongoose.Schema(
       type: hostelCertificateSchema,
       default: () => ({ url: "", publicId: "", mimeType: "", uploadedAt: null }),
     },
+    feeReceipt: {
+      type: hostelCertificateSchema,
+      default: () => ({ url: "", publicId: "", mimeType: "", uploadedAt: null }),
+    },
     isComplete: {
       type: Boolean,
       default: false,

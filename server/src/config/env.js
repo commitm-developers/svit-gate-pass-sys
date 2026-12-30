@@ -199,7 +199,6 @@ export const env = Object.freeze({
   jwtSecret: data.JWT_SECRET,
   jwtExpiresIn: data.JWT_EXPIRES_IN,
   qrSecret: data.QR_SECRET,
-  aiServiceUrl: data.AI_SERVICE_URL,
   corsOrigins: data.CLIENT_URL.split(",")
     .map((origin) => origin.trim())
     .filter(Boolean),

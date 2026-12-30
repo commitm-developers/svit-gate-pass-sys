@@ -9,6 +9,11 @@ export default function CertificateUpload({
   isUploading = false,
   uploadProgress = null,
   error = "",
+  label = "Hostel certificate (PDF, JPG, or PNG, max 5 MB)",
+  dropzoneText = "Upload hostel allotment letter or certificate",
+  updateLabel = "Update certificate",
+  documentLabel = "hostel certificate",
+  uploadingText = "Uploading certificate...",
 }) {
   const inputId = useId();
   const fileInputRef = useRef(null);
@@ -73,7 +78,7 @@ export default function CertificateUpload({
   return (
     <div className="certificate-upload">
       <label htmlFor={inputId} className="field-label">
-        Hostel certificate (PDF, JPG, or PNG, max 5 MB)
+        {label}
       </label>
       <input
         ref={fileInputRef}
@@ -95,7 +100,7 @@ export default function CertificateUpload({
             onClick={() => fileInputRef.current?.click()}
           >
             <UploadCloud size={17} aria-hidden="true" />
-            <span>Update certificate</span>
+            <span>{updateLabel}</span>
           </Button>
         </div>
       ) : (
@@ -115,7 +120,7 @@ export default function CertificateUpload({
         >
           <div className="certificate-dropzone-head" aria-hidden="true">
             <UploadCloud size={22} />
-            <span>Upload hostel fee receipt or allotment letter</span>
+            <span>{dropzoneText}</span>
           </div>
           <span className="field-hint">PDF, JPG, or PNG up to 5 MB</span>
         </div>
@@ -131,13 +136,13 @@ export default function CertificateUpload({
       {isUploading && (
         <div className="upload-progress">
           <div className="profile-progress-meta">
-            <span className="field-hint">Uploading certificate...</span>
+            <span className="field-hint">{uploadingText}</span>
             <span className="field-hint">{progressValue}%</span>
           </div>
           <div
             className="profile-progress-track"
             role="progressbar"
-            aria-label="Certificate upload progress"
+            aria-label={`${documentLabel.charAt(0).toUpperCase()}${documentLabel.slice(1)} upload progress`}
             aria-valuenow={progressValue}
             aria-valuemin={0}
             aria-valuemax={100}
@@ -152,13 +157,13 @@ export default function CertificateUpload({
           {previewKind === "image" && previewUrl ? (
             <img
               src={previewUrl}
-              alt="Selected hostel certificate preview"
+              alt={`Selected ${documentLabel} preview`}
               className="camera-preview"
             />
           ) : previewKind === "pdf" && previewUrl ? (
             <iframe
               src={previewUrl}
-              title="Selected hostel certificate PDF preview"
+              title={`Selected ${documentLabel} PDF preview`}
               className="pdf-preview"
             />
           ) : null}
@@ -170,15 +175,15 @@ export default function CertificateUpload({
             <>
               <iframe
                 src={savedUrl}
-                title="Uploaded hostel certificate PDF preview"
+                title={`Uploaded ${documentLabel} PDF preview`}
                 className="pdf-preview"
               />
               <a href={savedUrl} target="_blank" rel="noreferrer" className="certificate-link">
-                View uploaded PDF certificate
+                {`View uploaded PDF ${documentLabel.replace(/^hostel\s+/i, "")}`}
               </a>
             </>
           ) : (
-            <img src={savedUrl} alt="Uploaded hostel certificate" className="camera-preview" />
+            <img src={savedUrl} alt={`Uploaded ${documentLabel}`} className="camera-preview" />
           )}
         </div>
       ) : null}

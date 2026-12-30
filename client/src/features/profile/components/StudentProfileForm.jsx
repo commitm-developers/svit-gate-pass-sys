@@ -9,6 +9,7 @@ import { useAuth } from "../../auth/hooks/useAuth.js";
 import {
   useProfile,
   useUpdateProfile,
+  useUploadFeeReceipt,
   useUploadHostelCertificate,
   useUploadLivePhoto,
 } from "../hooks/useProfile.js";
@@ -23,7 +24,6 @@ import {
 } from "../utils/profileValidation.js";
 import LivenessCamera from "./LivenessCamera.jsx";
 import CertificateUpload from "./CertificateUpload.jsx";
-import FeeReceiptVerification from "./FeeReceiptVerification.jsx";
 import ProfileSteps from "./ProfileSteps.jsx";
 
 function toFormValues(profile, fallbackName = "") {
@@ -45,6 +45,7 @@ export default function StudentProfileForm() {
   const updateProfile = useUpdateProfile();
   const uploadLivePhoto = useUploadLivePhoto();
   const uploadCertificate = useUploadHostelCertificate();
+  const uploadFeeReceipt = useUploadFeeReceipt();
 
   const profile = data?.profile;
   const fallbackName = user?.name || "";
@@ -60,9 +61,12 @@ export default function StudentProfileForm() {
   const [photoError, setPhotoError] = useState("");
   const [certificateError, setCertificateError] = useState("");
   const [certificateProgress, setCertificateProgress] = useState(null);
+  const [feeReceiptError, setFeeReceiptError] = useState("");
+  const [feeReceiptProgress, setFeeReceiptProgress] = useState(null);
   const [pendingPhotoFile, setPendingPhotoFile] = useState(null);
   const [photoCleared, setPhotoCleared] = useState(false);
   const [pendingCertificateFile, setPendingCertificateFile] = useState(null);
+  const [pendingFeeReceiptFile, setPendingFeeReceiptFile] = useState(null);
   const [isSavingDocuments, setIsSavingDocuments] = useState(false);
 
   useEffect(() => {
@@ -142,9 +146,10 @@ export default function StudentProfileForm() {
     }
   }
 
-  function handlePhotoCapture(dataUrl) {
+  function handlePhotoCapture(captured) {
     setPhotoError("");
-    const file = dataUrlToFile(dataUrl, "live-photo.png");
+    const file =
+      typeof captured === "string" ? dataUrlToFile(captured, "live-photo.png") : captured || null;
     setPendingPhotoFile(file);
     setPhotoCleared(false);
   }
@@ -158,6 +163,11 @@ export default function StudentProfileForm() {
   function handleCertificateChange(file) {
     setCertificateError("");
     setPendingCertificateFile(file || null);
+  }
+
+  function handleFeeReceiptChange(file) {
+    setFeeReceiptError("");
+    setPendingFeeReceiptFile(file || null);
   }
 
   async function handleSaveDocuments(event) {
@@ -184,7 +194,7 @@ export default function StudentProfileForm() {
       return;
     }
 
-    if (!pendingPhotoFile && !pendingCertificateFile) {
+    if (!pendingPhotoFile && !pendingCertificateFile && !pendingFeeReceiptFile) {
       toast.success("Documents are already saved.");
       return;
     }
@@ -208,6 +218,16 @@ export default function StudentProfileForm() {
         setPendingCertificateFile(null);
       }
 
+      if (pendingFeeReceiptFile) {
+        setFeeReceiptProgress(0);
+        await uploadFeeReceipt.mutateAsync({
+          file: pendingFeeReceiptFile,
+          onProgress: (percent) => setFeeReceiptProgress(percent),
+        });
+        setFeeReceiptProgress(100);
+        setPendingFeeReceiptFile(null);
+      }
+
       toast.success("Documents saved.");
     } catch (error) {
       const parsed = extractProfileApiError(error);
@@ -215,6 +235,7 @@ export default function StudentProfileForm() {
       toast.error(parsed.message);
     } finally {
       setCertificateProgress(null);
+      setFeeReceiptProgress(null);
       setIsSavingDocuments(false);
     }
   }
@@ -393,21 +414,33 @@ export default function StudentProfileForm() {
               uploadProgress={certificateProgress}
               error={certificateError}
             />
-            <FeeReceiptVerification />
+            <CertificateUpload
+              onChange={handleFeeReceiptChange}
+              existingCertificate={profile?.feeReceipt}
+              isUploading={isSavingDocuments && Boolean(pendingFeeReceiptFile)}
+              uploadProgress={feeReceiptProgress}
+              error={feeReceiptError}
+              label="Fee receipt (PDF, JPG, or PNG, max 5 MB)"
+              dropzoneText="Upload hostel fee receipt"
+              updateLabel="Update fee receipt"
+              documentLabel="fee receipt"
+              uploadingText="Uploading fee receipt..."
+            />
           </div>
 
           {completion.isComplete &&
           !photoCleared &&
           !pendingPhotoFile &&
-          !pendingCertificateFile ? (
+          !pendingCertificateFile &&
+          !pendingFeeReceiptFile ? (
             <div className="profile-complete-banner" role="status">
               <p>Your profile is 100% complete. You can now request a gate pass.</p>
               <Link to={ROUTES.CREATE_PASS}>Request a gate pass</Link>
             </div>
           ) : (
             <p className="field-hint">
-              {pendingPhotoFile || pendingCertificateFile
-                ? "Click Save & continue to store your photo and hostel certificate."
+              {pendingPhotoFile || pendingCertificateFile || pendingFeeReceiptFile
+                ? "Click Save & continue to store your documents."
                 : `Missing ${completion.missingFields.length} of ${completion.totalCount} required items: ${completion.missingFields.join(", ")}.`}
             </p>
           )}

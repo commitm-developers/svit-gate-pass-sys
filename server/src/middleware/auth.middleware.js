@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import { env } from "../config/env.js";
 import { ERROR_CODES } from "../constants/errorCodes.js";
+import { ROLES } from "../constants/roles.js";
 import { AUTH_COOKIE_NAME, JWT_ALGORITHM } from "../modules/auth/auth.service.js";
 import { User } from "../modules/auth/user.model.js";
 import { AppError } from "../utils/AppError.js";
@@ -67,7 +68,7 @@ export async function authenticate(req, _res, next) {
       return next(new AppError(401, ERROR_CODES.UNAUTHORIZED, "Session has been revoked"));
     }
 
-    if (env.enableEmailOtp && !user.isEmailVerified) {
+    if (env.enableEmailOtp && user.role === ROLES.STUDENT && !user.isEmailVerified) {
       return next(
         new AppError(
           403,

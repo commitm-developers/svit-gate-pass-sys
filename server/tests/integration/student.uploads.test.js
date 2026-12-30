@@ -293,4 +293,51 @@ describe("Student profile photo/certificate uploads", () => {
     expect(res.body.data.profile.hostelCertificate.publicId).toBe("keys/new-cert.png");
     expect(res.body.data.profile.hostelCertificate.url).toContain("keys/new-cert.png");
   });
+
+  it("stores a fee receipt (PDF) separately from hostel certificate and replaces old uploads", async () => {
+    const { cookie } = await createUserCookie();
+
+    const firstRes = await attachFile(
+      request(app).post("/api/v1/profile/fee-receipt").set("Cookie", cookie),
+      "receipt",
+      VALID_PDF,
+      "receipt-old.pdf",
+      "application/pdf",
+    );
+
+    expect(firstRes.status).toBe(200);
+    expect(firstRes.body.data.profile.feeReceipt).toMatchObject({
+      publicId: "keys/receipt-old.pdf",
+      format: "pdf",
+      mimeType: "application/pdf",
+    });
+    expect(firstRes.body.data.profile.hostelCertificate.url).toBe("");
+
+    const replaceRes = await attachFile(
+      request(app).post("/api/v1/profile/fee-receipt").set("Cookie", cookie),
+      "receipt",
+      VALID_PNG,
+      "receipt-new.png",
+      "image/png",
+    );
+
+    expect(replaceRes.status).toBe(200);
+    expect(deletePrivateFile).toHaveBeenCalledWith("keys/receipt-old.pdf", { resourceType: "raw" });
+    expect(replaceRes.body.data.profile.feeReceipt.publicId).toBe("keys/receipt-new.png");
+    expect(replaceRes.body.data.profile.feeReceipt.url).toContain("keys/receipt-new.png");
+  });
+
+  it("rejects unsupported fee receipt file types", async () => {
+    const { cookie } = await createUserCookie();
+
+    const gifRes = await attachFile(
+      request(app).post("/api/v1/profile/fee-receipt").set("Cookie", cookie),
+      "receipt",
+      Buffer.from("fake-gif"),
+      "receipt.gif",
+      "image/gif",
+    );
+    expect(gifRes.status).toBe(400);
+    expect(gifRes.body.error.code).toBe(ERROR_CODES.INVALID_FILE_TYPE);
+  });
 });

@@ -6,16 +6,16 @@ import { validate } from "../../middleware/validate.middleware.js";
 
 import {
   uploadCertificate,
-  uploadPhoto,
   uploadFeeReceipt,
+  uploadPhoto,
 } from "../../middleware/upload.middleware.js";
 
 import {
   getProfile,
   updateProfile,
+  uploadFeeReceiptFile,
   uploadHostelCertificate,
   uploadLivePhoto,
-  verifyFeeReceiptUpload,
 } from "./student.controller.js";
 
 import { updateProfileSchema } from "./student.validator.js";
@@ -29,6 +29,6 @@ router.put("/", validate(updateProfileSchema), updateProfile);
 
 router.post("/photo", uploadPhoto, uploadLivePhoto);
 router.post("/certificate", uploadCertificate, uploadHostelCertificate);
-router.post("/fee-receipt", uploadFeeReceipt, verifyFeeReceiptUpload);
+router.post("/fee-receipt", uploadFeeReceipt, uploadFeeReceiptFile);
 
 export default router;
