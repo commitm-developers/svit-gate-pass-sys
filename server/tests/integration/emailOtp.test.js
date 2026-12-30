@@ -57,15 +57,21 @@ describe("Email OTP verification flow", () => {
     process.env.OTP_MAX_ATTEMPTS = "3";
     process.env.OTP_RESEND_COOLDOWN_SECONDS = "60";
 
-    const [{ default: app }, { connectDatabase, disconnectDatabase }, authModels, otpModels, authRateLimit, otpRateLimit] =
-      await Promise.all([
-        import("../../src/app.js"),
-        import("../../src/config/database.js"),
-        import("../../src/modules/auth/user.model.js"),
-        import("../../src/modules/email-otp/emailOtp.model.js"),
-        import("../../src/modules/auth/auth.rateLimit.js"),
-        import("../../src/modules/email-otp/emailOtp.rateLimit.js"),
-      ]);
+    const [
+      { default: app },
+      { connectDatabase, disconnectDatabase },
+      authModels,
+      otpModels,
+      authRateLimit,
+      otpRateLimit,
+    ] = await Promise.all([
+      import("../../src/app.js"),
+      import("../../src/config/database.js"),
+      import("../../src/modules/auth/user.model.js"),
+      import("../../src/modules/email-otp/emailOtp.model.js"),
+      import("../../src/modules/auth/auth.rateLimit.js"),
+      import("../../src/modules/email-otp/emailOtp.rateLimit.js"),
+    ]);
 
     await connectDatabase(mongoServer.getUri());
     await authModels.User.syncIndexes();

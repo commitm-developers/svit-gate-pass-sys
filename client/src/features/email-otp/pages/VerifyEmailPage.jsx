@@ -209,11 +209,7 @@ export default function VerifyEmailPage() {
             disabled={isResending || cooldown > 0}
             onClick={handleResend}
           >
-            {isResending
-              ? "Sending..."
-              : cooldown > 0
-                ? `Resend OTP (${cooldown}s)`
-                : "Resend OTP"}
+            {isResending ? "Sending..." : cooldown > 0 ? `Resend OTP (${cooldown}s)` : "Resend OTP"}
           </Button>
 
           <p className="form-note">

@@ -97,7 +97,9 @@ describe("RegisterForm", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /create account/i }));
 
-    expect(screen.getByText("Username may only contain letters, numbers, and underscores")).toBeInTheDocument();
+    expect(
+      screen.getByText("Username may only contain letters, numbers, and underscores"),
+    ).toBeInTheDocument();
     expect(screen.getByText("Please enter a valid email address")).toBeInTheDocument();
     expect(
       screen.getByText("Password must contain at least one letter and one number"),

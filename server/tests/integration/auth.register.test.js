@@ -15,7 +15,10 @@ import { AUTH_COOKIE_NAME } from "../../src/modules/auth/auth.service.js";
 import { User } from "../../src/modules/auth/user.model.js";
 import { EmailOtp } from "../../src/modules/email-otp/emailOtp.model.js";
 import { registerRateLimiter } from "../../src/modules/auth/auth.rateLimit.js";
-import { sendOtpRateLimiter, verifyOtpRateLimiter } from "../../src/modules/email-otp/emailOtp.rateLimit.js";
+import {
+  sendOtpRateLimiter,
+  verifyOtpRateLimiter,
+} from "../../src/modules/email-otp/emailOtp.rateLimit.js";
 import { ROLES } from "../../src/constants/roles.js";
 
 describe("POST /api/v1/auth/register", () => {
@@ -257,7 +260,14 @@ describe("POST /api/v1/auth/register", () => {
       expect(res.body.error.code).toBe("VALIDATION_ERROR");
     }
 
-    for (const email of ["abc", "abc@", "abc@domain", "abc@domain.", "a b@c.com", "test@@gmail.com"]) {
+    for (const email of [
+      "abc",
+      "abc@",
+      "abc@domain",
+      "abc@domain.",
+      "a b@c.com",
+      "test@@gmail.com",
+    ]) {
       registerRateLimiter.reset();
       const res = await request(app)
         .post("/api/v1/auth/register")

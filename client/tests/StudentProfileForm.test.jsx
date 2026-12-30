@@ -408,7 +408,9 @@ describe("StudentProfileForm", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
-    expect(await screen.findByText(/please capture a live photo before saving/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/please capture a live photo before saving/i),
+    ).toBeInTheDocument();
     expect(profileApi.uploadLivePhoto).not.toHaveBeenCalled();
   });
 });
