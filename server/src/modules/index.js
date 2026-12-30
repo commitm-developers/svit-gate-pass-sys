@@ -20,6 +20,8 @@ if (env.enableEmailOtp) {
 router.use("/admin", adminRoutes);
 router.use("/profile", studentRoutes);
 router.use("/gate-passes", gatePassRoutes);
+router.use("/dashboard", dashboardRoutes);
+router.use("/settings", settingsRoutes);
 router.use("/staff-profile", staffProfileRoutes);
 
 export default router;

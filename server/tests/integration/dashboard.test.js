@@ -21,6 +21,7 @@ const HOUR_MS = 60 * 60 * 1000;
 describe("Dashboard counts stay in sync with the pass lifecycle", () => {
   let mongoServer;
   let sequence = 0;
+  let phoneCounter = 0;
 
   beforeAll(async () => {
     mongoServer = await MongoMemoryServer.create();
@@ -54,6 +55,7 @@ describe("Dashboard counts stay in sync with the pass lifecycle", () => {
       name: "Test User",
       role: ROLES.STUDENT,
       isActive: true,
+      isEmailVerified: true,
       ...overrides,
     });
     const token = jwt.sign({ sub: user.id, role: user.role }, env.jwtSecret, {
@@ -63,10 +65,11 @@ describe("Dashboard counts stay in sync with the pass lifecycle", () => {
   }
 
   async function completeProfile(userId) {
+    phoneCounter += 1;
     return StudentProfile.create({
       user: userId,
       fullName: "Aarav Patel",
-      phone: "9876543210",
+      phone: String(9876543200 + phoneCounter),
       parentPhone: "9123456780",
       permanentAddress: "123 MG Road",
       enrollmentNumber: `22CS${++sequence}`,
