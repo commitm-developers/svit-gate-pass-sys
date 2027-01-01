@@ -3,6 +3,10 @@ import { z } from "zod";
 const PHONE_PATTERN = /^[0-9]{10}$/;
 const ENROLLMENT_PATTERN = /^[A-Za-z0-9/_-]+$/;
 
+export const studentDocumentParamSchema = z.object({
+  docType: z.enum(["livePhoto", "hostelCertificate", "feeReceipt"]),
+});
+
 export const updateProfileSchema = z
   .object({
     fullName: z

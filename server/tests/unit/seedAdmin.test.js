@@ -43,6 +43,7 @@ describe("seedAdmin", () => {
       name: "Hostel Admin",
       role: ROLES.ADMIN,
       isActive: true,
+      isEmailVerified: true,
     });
     expect(result.user.passwordHash).toBeUndefined();
 
@@ -62,6 +63,24 @@ describe("seedAdmin", () => {
     expect(second.created).toBe(false);
     expect(second.reason).toBe("Admin account already exists");
     expect(await User.countDocuments({ role: ROLES.ADMIN })).toBe(1);
+  });
+
+  it("marks an existing unverified admin as email verified without creating a duplicate", async () => {
+    await User.create({
+      username: "old_admin",
+      email: "oldadmin@svit.edu.in",
+      passwordHash: "hashed",
+      role: ROLES.ADMIN,
+      isActive: true,
+      isEmailVerified: false,
+    });
+
+    const result = await seedAdmin(validEnvAdmin);
+
+    expect(result.created).toBe(false);
+    expect(result.user.isEmailVerified).toBe(true);
+    const stored = await User.findOne({ email: "oldadmin@svit.edu.in" }).lean();
+    expect(stored.isEmailVerified).toBe(true);
   });
 
   it("throws a clear error when required admin env values are missing or invalid", async () => {

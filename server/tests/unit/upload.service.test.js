@@ -152,6 +152,7 @@ describe("upload.service", () => {
     expect(url).toContain("svit-gate-pass/abc123");
     const call = mockState.privateDownloadCalls[0];
     expect(call.options.resource_type).toBe("image");
+    expect(call.options.attachment).toBe(false);
     expect(call.options.expires_at).toBeGreaterThanOrEqual(
       now + DEFAULT_SIGNED_URL_TTL_SECONDS - 1,
     );

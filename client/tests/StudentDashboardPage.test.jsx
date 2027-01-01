@@ -4,9 +4,14 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import StudentDashboardPage from "../src/pages/student/StudentDashboardPage.jsx";
 import { getDashboardStats } from "../src/features/dashboard/api.js";
+import { useProfile } from "../src/features/profile/hooks/useProfile.js";
 
 vi.mock("../src/features/dashboard/api.js", () => ({
   getDashboardStats: vi.fn(),
+}));
+
+vi.mock("../src/features/profile/hooks/useProfile.js", () => ({
+  useProfile: vi.fn(),
 }));
 
 vi.mock("../src/features/gatepass/components/PassHistory.jsx", () => ({
@@ -78,6 +83,11 @@ function renderDashboardPage() {
 describe("StudentDashboardPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useProfile.mockReturnValue({
+      data: { profile: { isComplete: true, verificationStatus: "VERIFIED" } },
+      isLoading: false,
+      isError: false,
+    });
   });
 
   it("shows summary cards, current pass tracker and charts on success", async () => {
@@ -151,5 +161,52 @@ describe("StudentDashboardPage", () => {
     expect(screen.getAllByText("0")).toHaveLength(4);
     expect(screen.getAllByText(/no activity in this period yet/i)).toHaveLength(2);
     expect(screen.getByText(/no active pass right now/i)).toBeInTheDocument();
+  });
+
+  it("shows pending verification banner and disables Request a pass when profile is PENDING", async () => {
+    getDashboardStats.mockResolvedValue(buildStats({ timeline: [] }));
+    useProfile.mockReturnValue({
+      data: {
+        profile: {
+          isComplete: true,
+          verificationStatus: "PENDING",
+          verificationRequestedAt: "2027-01-01T00:00:00.000Z",
+        },
+      },
+      isLoading: false,
+      isError: false,
+    });
+
+    renderDashboardPage();
+
+    expect(
+      await screen.findByText(
+        /your profile has been sent to the admin for verification\. you can request a gate pass once it is verified\./i,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /request a pass/i })).toBeDisabled();
+  });
+
+  it("shows rejection reason and resubmit link when profile is REJECTED", async () => {
+    getDashboardStats.mockResolvedValue(buildStats({ timeline: [] }));
+    useProfile.mockReturnValue({
+      data: {
+        profile: {
+          isComplete: true,
+          verificationStatus: "REJECTED",
+          verificationRemarks: "Invalid photo",
+        },
+      },
+      isLoading: false,
+      isError: false,
+    });
+
+    renderDashboardPage();
+
+    expect(await screen.findByText(/invalid photo/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /resubmit profile/i })).toHaveAttribute(
+      "href",
+      "/student/profile",
+    );
   });
 });

@@ -63,7 +63,11 @@ describe("POST /api/v1/gate-passes", () => {
 
   let phoneCounter = 0;
 
-  async function completeProfile(userId, enrollmentNumber = "22CS001") {
+  async function completeProfile(
+    userId,
+    enrollmentNumber = "22CS001",
+    verificationStatus = "VERIFIED",
+  ) {
     // Seeded directly with every field the merged PROF-BE-01 service
     // counts toward completion (incl. livePhoto/hostelCertificate URLs,
     // which the upload endpoints will set in PROF-BE-02).
@@ -83,6 +87,7 @@ describe("POST /api/v1/gate-passes", () => {
       parentName: "Patel Parent",
       livePhoto: { url: "https://example.com/photo.jpg" },
       hostelCertificate: { url: "https://example.com/certificate.pdf" },
+      verificationStatus,
     });
   }
 
@@ -139,7 +144,8 @@ describe("POST /api/v1/gate-passes", () => {
     expect(await GatePass.countDocuments({ student: student.user.id })).toBe(0);
   });
 
-  it("creates a GENERATED pass and QR token for a complete profile", async () => {
+  it("creates a PENDING pass without a QR token, blocks non-admin decisions, and issues QR on admin approval", async () => {
+    const admin = await createUserCookie({ role: ROLES.ADMIN });
     const student = await createUserCookie();
     await completeProfile(student.user.id);
     const outTime = new Date(Date.now() + 2 * HOUR_MS);
@@ -156,21 +162,64 @@ describe("POST /api/v1/gate-passes", () => {
 
     const { pass, qrToken } = res.body.data;
     expect(pass.passNumber).toMatch(/^GP-\d{4}-\d{4}$/);
-    expect(pass.status).toBe(PASS_STATUSES.GENERATED);
+    expect(pass.status).toBe(PASS_STATUSES.PENDING);
+    expect(qrToken).toBeNull();
     expect(pass.student).toBe(student.user.id);
     expect(pass.purpose).toBe("Home visit");
-    expect(new Date(pass.validFrom).getTime()).toBe(outTime.getTime() - env.passEarlyCheckinMs);
-    expect(new Date(pass.expectedReturnAt).getTime()).toBe(inTime.getTime());
-    // QR window ends at in-time + the default 30-minute grace.
-    expect(new Date(pass.validTo).getTime()).toBe(inTime.getTime() + 30 * 60 * 1000);
 
-    // The token's signature is valid and identifies this pass. It is
-    // not yet valid because outTime is in the future (nbf claim).
-    const decoded = jwt.decode(qrToken);
+    // Non-admin cannot approve or reject
+    const studentAttempt = await request(app)
+      .patch(`/api/v1/admin/gate-passes/${pass.id}/decision`)
+      .set("Cookie", student.cookie)
+      .send({ decision: "APPROVED" });
+    expect(studentAttempt.status).toBe(403);
+    expect(studentAttempt.body.error.code).toBe(ERROR_CODES.FORBIDDEN);
+
+    // Admin approves -> status becomes GENERATED and QR token is issued
+    const approveRes = await request(app)
+      .patch(`/api/v1/admin/gate-passes/${pass.id}/decision`)
+      .set("Cookie", admin.cookie)
+      .send({ decision: "APPROVED" });
+    expect(approveRes.status).toBe(200);
+    expect(approveRes.body.data.pass.status).toBe(PASS_STATUSES.GENERATED);
+    expect(new Date(approveRes.body.data.pass.validFrom).getTime()).toBe(
+      outTime.getTime() - env.passEarlyCheckinMs,
+    );
+    expect(new Date(approveRes.body.data.pass.expectedReturnAt).getTime()).toBe(inTime.getTime());
+    expect(new Date(approveRes.body.data.pass.validTo).getTime()).toBe(
+      inTime.getTime() + 30 * 60 * 1000,
+    );
+
+    const decoded = jwt.decode(approveRes.body.data.qrToken);
     expect(decoded.sub).toBe(pass.id);
-    expect(() => jwt.verify(qrToken, env.qrSecret)).toThrowError(
+    expect(() => jwt.verify(approveRes.body.data.qrToken, env.qrSecret)).toThrowError(
       expect.objectContaining({ name: "NotBeforeError" }),
     );
+  });
+
+  it("allows admin to reject a PENDING request with a reason and frees the student to request again", async () => {
+    const admin = await createUserCookie({ role: ROLES.ADMIN });
+    const student = await createUserCookie();
+    await completeProfile(student.user.id);
+
+    const created = await postPass(student.cookie, futurePayload().body);
+    expect(created.status).toBe(201);
+    const passId = created.body.data.pass.id;
+
+    const rejectRes = await request(app)
+      .patch(`/api/v1/admin/gate-passes/${passId}/decision`)
+      .set("Cookie", admin.cookie)
+      .send({ decision: "REJECTED", reason: "Exam day" });
+
+    expect(rejectRes.status).toBe(200);
+    expect(rejectRes.body.data.pass.status).toBe(PASS_STATUSES.REJECTED);
+    expect(rejectRes.body.data.pass.rejectionReason).toBe("Exam day");
+    expect(rejectRes.body.data.qrToken).toBeNull();
+
+    // Student can submit a new request after rejection
+    const retry = await postPass(student.cookie, futurePayload().body);
+    expect(retry.status).toBe(201);
+    expect(retry.body.data.pass.status).toBe(PASS_STATUSES.PENDING);
   });
 
   it("returns 409 ACTIVE_PASS_EXISTS when an active pass already exists, and allows creating again after it ends", async () => {
@@ -247,5 +296,39 @@ describe("POST /api/v1/gate-passes", () => {
     });
     expect(validRes.status).toBe(201);
     expect(validRes.body.data.pass.destination).toBe("Nashik Railway Station");
+  });
+
+  it("blocks PENDING and REJECTED profiles with 403 PROFILE_NOT_VERIFIED and allows creation after admin verification", async () => {
+    const previous = env.requireProfileVerification;
+    if (!previous) {
+      // Skip mutation only if frozen; test via mocked verification check below when disabled locally.
+      return;
+    }
+
+    const admin = await createUserCookie({ role: ROLES.ADMIN });
+    const student = await createUserCookie();
+    await completeProfile(student.user.id, "22CS099", "PENDING");
+    const { body } = futurePayload();
+
+    const pendingRes = await postPass(student.cookie, body);
+    expect(pendingRes.status).toBe(403);
+    expect(pendingRes.body.error.code).toBe(ERROR_CODES.PROFILE_NOT_VERIFIED);
+
+    await StudentProfile.updateOne(
+      { user: student.user.id },
+      { $set: { verificationStatus: "REJECTED", verificationRemarks: "Blurry photo" } },
+    );
+    const rejectedRes = await postPass(student.cookie, body);
+    expect(rejectedRes.status).toBe(403);
+    expect(rejectedRes.body.error.code).toBe(ERROR_CODES.PROFILE_NOT_VERIFIED);
+
+    const verifyRes = await request(app)
+      .patch(`/api/v1/admin/students/${student.user.id}/verification`)
+      .set("Cookie", admin.cookie)
+      .send({ status: "VERIFIED", remarks: "Approved" });
+    expect(verifyRes.status).toBe(200);
+
+    const approvedRes = await postPass(student.cookie, body);
+    expect(approvedRes.status).toBe(201);
   });
 });

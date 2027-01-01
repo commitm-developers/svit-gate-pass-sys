@@ -106,6 +106,7 @@ function formatProfileResponse(profileDoc, user) {
         feeReceipt: { url: "", publicId: "", mimeType: "", uploadedAt: null },
         verificationStatus: "PENDING",
         verificationRemarks: "",
+        verificationRequestedAt: null,
         verifiedBy: null,
         verifiedAt: null,
       };
@@ -130,6 +131,7 @@ function formatProfileResponse(profileDoc, user) {
     email: user.email,
     verificationStatus: base.verificationStatus || "PENDING",
     verificationRemarks: base.verificationRemarks || "",
+    verificationRequestedAt: base.verificationRequestedAt ?? null,
     verifiedAt: base.verifiedAt ?? null,
     isComplete,
     missingFields,
@@ -194,6 +196,13 @@ export async function upsertOwnProfile(user, payload) {
   const { isComplete } = computeProfileCompletion(profile);
   profile.isComplete = isComplete;
 
+  if (isComplete && profile.verificationStatus !== "VERIFIED") {
+    profile.verificationStatus = "PENDING";
+    profile.verificationRemarks = "";
+    profile.verifiedBy = null;
+    profile.verifiedAt = null;
+  }
+
   try {
     await profile.save();
   } catch (error) {
@@ -220,8 +229,35 @@ function resetVerificationIfEnabled(profile) {
   if (!env.requireProfileVerification) return;
   profile.verificationStatus = "PENDING";
   profile.verificationRemarks = "";
+  profile.verificationRequestedAt = null;
   profile.verifiedBy = null;
   profile.verifiedAt = null;
+}
+
+export async function submitForVerification(user) {
+  const profile = await StudentProfile.findOne({ user: user.id });
+  const { isComplete, missingFields } = computeProfileCompletion(profile);
+
+  if (!profile || !isComplete) {
+    throw new AppError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      "Complete your profile before submitting for verification",
+      missingFields.map((field) => ({ path: field, message: `${field} is required` })),
+    );
+  }
+
+  profile.isComplete = true;
+  if (profile.verificationStatus !== "VERIFIED") {
+    profile.verificationStatus = "PENDING";
+    profile.verificationRemarks = "";
+    profile.verifiedBy = null;
+    profile.verifiedAt = null;
+    profile.verificationRequestedAt = new Date();
+  }
+
+  await profile.save();
+  return formatProfileResponse(profile, user);
 }
 
 export async function updateLivePhoto(user, file) {
@@ -311,4 +347,30 @@ export async function updateFeeReceipt(user, file) {
   }
 
   return formatProfileResponse(profile, user);
+}
+
+export async function getOwnDocumentStream(user, docType) {
+  const profile = await getOwnProfile(user);
+  const doc = profile?.[docType];
+
+  if (!doc?.url) {
+    throw new AppError(404, ERROR_CODES.NOT_FOUND, "Document not found");
+  }
+
+  const upstream = await fetch(doc.url);
+  if (!upstream.ok) {
+    throw new AppError(
+      upstream.status === 404 ? 404 : 502,
+      upstream.status === 404 ? ERROR_CODES.NOT_FOUND : ERROR_CODES.UPLOAD_FAILED,
+      upstream.status === 404 ? "Document not found" : "Could not load document from storage",
+    );
+  }
+
+  const buffer = Buffer.from(await upstream.arrayBuffer());
+  const contentType =
+    doc.mimeType ||
+    upstream.headers.get("content-type") ||
+    (doc.format === "pdf" ? "application/pdf" : "image/jpeg");
+
+  return { buffer, contentType };
 }

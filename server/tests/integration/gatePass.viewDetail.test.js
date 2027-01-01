@@ -89,6 +89,7 @@ describe("Gate pass detail & historical QR API (GET /api/v1/gate-passes/:id)", (
   }
 
   async function createPassViaApi(cookie, overrides = {}) {
+    const admin = await createUserCookie({ role: ROLES.ADMIN });
     const outTime = new Date(Date.now() + 2 * HOUR_MS);
     const inTime = new Date(Date.now() + 6 * HOUR_MS);
     const res = await request(app)
@@ -102,7 +103,12 @@ describe("Gate pass detail & historical QR API (GET /api/v1/gate-passes/:id)", (
         ...overrides,
       });
     expect(res.status).toBe(201);
-    return res.body.data;
+    const approveRes = await request(app)
+      .patch(`/api/v1/admin/gate-passes/${res.body.data.pass.id}/decision`)
+      .set("Cookie", admin.cookie)
+      .send({ decision: "APPROVED" });
+    expect(approveRes.status).toBe(200);
+    return approveRes.body.data;
   }
 
   it("returns original qrToken, student profile info, and omits qrToken from listPasses", async () => {
