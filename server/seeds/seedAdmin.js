@@ -74,6 +74,7 @@ export async function seedAdmin(rawInput = env.admin) {
     ...(name !== undefined ? { name } : {}),
     role: ROLES.ADMIN,
     isActive: true,
+    isEmailVerified: true,
   });
 
   return { created: true, user: admin.toJSON() };

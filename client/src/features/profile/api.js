@@ -34,10 +34,9 @@ export async function uploadHostelCertificate(file, onProgress) {
   return data.data;
 }
 
-export async function verifyFeeReceipt(file, onProgress) {
+export async function uploadFeeReceipt(file, onProgress) {
   const formData = new FormData();
   formData.append("receipt", file);
-
   const { data } = await api.post("/profile/fee-receipt", formData, {
     headers: { "Content-Type": "multipart/form-data" },
     onUploadProgress: (progressEvent) => {
@@ -46,7 +45,6 @@ export async function verifyFeeReceipt(file, onProgress) {
       onProgress(percent);
     },
   });
-
   return data.data;
 }
 

@@ -103,6 +103,7 @@ function formatProfileResponse(profileDoc, user) {
         parentName: "",
         livePhoto: { url: "", publicId: "", capturedAt: null },
         hostelCertificate: { url: "", publicId: "", mimeType: "", uploadedAt: null },
+        feeReceipt: { url: "", publicId: "", mimeType: "", uploadedAt: null },
         verificationStatus: "PENDING",
         verificationRemarks: "",
         verifiedBy: null,
@@ -113,6 +114,10 @@ function formatProfileResponse(profileDoc, user) {
   base.hostelCertificate = withFreshSignedUrl(
     base.hostelCertificate,
     base.hostelCertificate?.mimeType === "application/pdf" ? "raw" : "image",
+  );
+  base.feeReceipt = withFreshSignedUrl(
+    base.feeReceipt,
+    base.feeReceipt?.mimeType === "application/pdf" ? "raw" : "image",
   );
 
   const { isComplete, missingFields } = computeProfileCompletion(base);
@@ -278,63 +283,32 @@ export async function updateHostelCertificate(user, file) {
   return formatProfileResponse(profile, user);
 }
 
-export async function verifyFeeReceipt(user, file) {
+export async function updateFeeReceipt(user, file) {
   if (!file?.buffer) {
     throw new AppError(400, ERROR_CODES.FILE_REQUIRED, "A fee receipt file is required");
   }
 
-  const profile = await StudentProfile.findOne({ user: user.id });
+  const uploaded = await uploadPrivateFile(file, {
+    folder: `svit-gate-pass/students/${user.id}/fee-receipt`,
+  });
 
-  if (!profile) {
-    throw new AppError(
-      400,
-      ERROR_CODES.VALIDATION_ERROR,
-      "Student profile not found. Please complete your profile first.",
-    );
+  const profile = await getOrCreateProfile(user);
+  const previousKey = profile.feeReceipt?.publicId || "";
+  const previousResourceType = profile.feeReceipt?.mimeType === "application/pdf" ? "raw" : "image";
+
+  profile.feeReceipt = {
+    url: uploaded.url,
+    publicId: uploaded.key,
+    format: uploaded.format,
+    mimeType: file.mimetype,
+    uploadedAt: new Date(),
+  };
+  resetVerificationIfEnabled(profile);
+  await profile.save();
+
+  if (previousKey && previousKey !== uploaded.key) {
+    await deletePrivateFile(previousKey, { resourceType: previousResourceType }).catch(() => {});
   }
 
-  if (!profile.fullName?.trim() || !profile.phone?.trim() || !user.email?.trim()) {
-    throw new AppError(
-      400,
-      ERROR_CODES.VALIDATION_ERROR,
-      "Student name, phone number and email are required in your profile.",
-    );
-  }
-
-  const formData = new FormData();
-
-  formData.append("receipt", new Blob([file.buffer], { type: file.mimetype }), file.originalname);
-  formData.append("student_name", profile.fullName);
-  formData.append("phone", profile.phone);
-  formData.append("email", user.email);
-
-  let response;
-
-  try {
-    response = await fetch(`${env.aiServiceUrl}/verify/fee-receipt`, {
-      method: "POST",
-      body: formData,
-      signal: AbortSignal.timeout(30000),
-    });
-  } catch {
-    throw new AppError(
-      502,
-      ERROR_CODES.INTERNAL_ERROR,
-      "AI verification service is unavailable. Please try again later.",
-    );
-  }
-
-  if (!response.ok) {
-    throw new AppError(502, ERROR_CODES.INTERNAL_ERROR, "AI receipt verification failed.");
-  }
-
-  try {
-    return await response.json();
-  } catch {
-    throw new AppError(
-      502,
-      ERROR_CODES.INTERNAL_ERROR,
-      "Invalid response from AI verification service.",
-    );
-  }
+  return formatProfileResponse(profile, user);
 }

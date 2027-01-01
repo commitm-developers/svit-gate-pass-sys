@@ -29,6 +29,7 @@ vi.mock("../src/features/profile/api.js", () => ({
   updateProfile: vi.fn(),
   uploadLivePhoto: vi.fn(),
   uploadHostelCertificate: vi.fn(),
+  uploadFeeReceipt: vi.fn(),
 }));
 
 const INCOMPLETE_PROFILE = {
@@ -378,10 +379,46 @@ describe("StudentProfileForm", () => {
     });
 
     expect(await screen.findByText(/100% complete/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/fee receipt/i)).toBeInTheDocument();
+    expect(screen.queryByText(/fee receipt verification/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ai will extract/i)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /request a gate pass/i })).toHaveAttribute(
       "href",
       "/student/passes/new",
     );
+  });
+
+  it("uploads fee receipt in its own separate section without AI verification", async () => {
+    const withReceipt = {
+      ...COMPLETE_PROFILE,
+      feeReceipt: {
+        url: "https://example.com/receipt.pdf",
+        publicId: "r1",
+        mimeType: "application/pdf",
+        uploadedAt: "2026-01-01T00:00:00Z",
+      },
+    };
+
+    profileApi.getProfile.mockResolvedValue({ profile: COMPLETE_PROFILE });
+    profileApi.uploadFeeReceipt.mockResolvedValueOnce({ profile: withReceipt });
+
+    renderForm();
+    await screen.findByLabelText(/full name/i);
+
+    fireEvent.click(screen.getByRole("button", { name: /3.*documents/i }));
+
+    const receiptInput = await screen.findByLabelText(/fee receipt/i);
+    const receiptFile = new File(["%PDF-1.4"], "fee-receipt.pdf", { type: "application/pdf" });
+    fireEvent.change(receiptInput, { target: { files: [receiptFile] } });
+
+    expect(profileApi.uploadFeeReceipt).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+
+    await waitFor(() => {
+      expect(profileApi.uploadFeeReceipt).toHaveBeenCalledWith(receiptFile, expect.any(Function));
+    });
+    expect(profileApi.uploadHostelCertificate).not.toHaveBeenCalled();
   });
 
   it("clears old live photo on retake and requires a photo before saving documents", async () => {

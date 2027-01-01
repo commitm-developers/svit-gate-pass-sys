@@ -1,9 +1,9 @@
 import {
   getOwnProfile,
+  updateFeeReceipt,
   updateHostelCertificate,
   updateLivePhoto,
   upsertOwnProfile,
-  verifyFeeReceipt,
 } from "./student.service.js";
 
 export async function getProfile(req, res) {
@@ -38,11 +38,10 @@ export async function uploadHostelCertificate(req, res) {
   });
 }
 
-export async function verifyFeeReceiptUpload(req, res) {
-  const result = await verifyFeeReceipt(req.user, req.file);
-
+export async function uploadFeeReceiptFile(req, res) {
+  const profile = await updateFeeReceipt(req.user, req.file);
   res.status(200).json({
     success: true,
-    data: { verification: result },
+    data: { profile },
   });
 }

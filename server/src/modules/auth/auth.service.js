@@ -136,7 +136,7 @@ export async function loginUser({ identifier, password }) {
     );
   }
 
-  if (env.enableEmailOtp && !user.isEmailVerified) {
+  if (env.enableEmailOtp && user.role === ROLES.STUDENT && !user.isEmailVerified) {
     throw new AppError(
       403,
       ERROR_CODES.EMAIL_NOT_VERIFIED,
