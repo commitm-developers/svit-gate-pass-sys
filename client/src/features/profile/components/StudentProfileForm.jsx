@@ -8,6 +8,7 @@ import { ROUTES } from "../../../constants/routes.js";
 import { useAuth } from "../../auth/hooks/useAuth.js";
 import {
   useProfile,
+  useSubmitVerification,
   useUpdateProfile,
   useUploadFeeReceipt,
   useUploadHostelCertificate,
@@ -43,6 +44,7 @@ export default function StudentProfileForm() {
   const { user } = useAuth();
   const { data, isLoading, isError, refetch } = useProfile();
   const updateProfile = useUpdateProfile();
+  const submitVerification = useSubmitVerification();
   const uploadLivePhoto = useUploadLivePhoto();
   const uploadCertificate = useUploadHostelCertificate();
   const uploadFeeReceipt = useUploadFeeReceipt();
@@ -103,6 +105,28 @@ export default function StudentProfileForm() {
   const completion = getProfileCompletion(profile);
   const username = profile?.username || user?.username || "";
   const email = profile?.email || user?.email || "";
+  const hasPendingFiles = Boolean(
+    pendingPhotoFile || pendingCertificateFile || pendingFeeReceiptFile,
+  );
+  const isDocumentsSavedComplete = completion.isComplete && !photoCleared && !hasPendingFiles;
+  const isVerified = profile?.verificationStatus === "VERIFIED";
+  const isRejected = profile?.verificationStatus === "REJECTED";
+  const isSubmittedPending = Boolean(
+    profile?.verificationStatus === "PENDING" && profile?.verificationRequestedAt,
+  );
+  const showVerifyAction = isDocumentsSavedComplete && !isVerified && !isSubmittedPending;
+
+  async function handleSubmitForVerification() {
+    setFormError("");
+    try {
+      await submitVerification.mutateAsync();
+      toast.success("Profile sent to admin for verification.");
+    } catch (error) {
+      const parsed = extractProfileApiError(error);
+      setFormError(parsed.message);
+      toast.error(parsed.message);
+    }
+  }
 
   function updateField(name, value) {
     setValues((prev) => ({ ...prev, [name]: value }));
@@ -428,18 +452,38 @@ export default function StudentProfileForm() {
             />
           </div>
 
-          {completion.isComplete &&
-          !photoCleared &&
-          !pendingPhotoFile &&
-          !pendingCertificateFile &&
-          !pendingFeeReceiptFile ? (
-            <div className="profile-complete-banner" role="status">
-              <p>Your profile is 100% complete. You can now request a gate pass.</p>
-              <Link to={ROUTES.CREATE_PASS}>Request a gate pass</Link>
-            </div>
+          {isDocumentsSavedComplete ? (
+            isVerified ? (
+              <div className="profile-complete-banner" role="status">
+                <p>Your profile is verified. You can now request a gate pass.</p>
+                <Link to={ROUTES.CREATE_PASS}>Request a gate pass</Link>
+              </div>
+            ) : isSubmittedPending ? (
+              <div className="profile-complete-banner" role="status">
+                <p>
+                  Your profile has been sent to the admin for verification. You can request a gate
+                  pass once it is verified.
+                </p>
+              </div>
+            ) : isRejected ? (
+              <div className="profile-complete-banner" role="alert">
+                <p>
+                  Your profile was rejected by an admin
+                  {profile?.verificationRemarks ? `: ${profile.verificationRemarks}. ` : ". "}
+                  Edit your details if needed and click Verify to resubmit.
+                </p>
+              </div>
+            ) : (
+              <div className="profile-complete-banner" role="status">
+                <p>
+                  Your profile is 100% complete. Once the admin verifies your profile, you will be
+                  able to request a gate pass.
+                </p>
+              </div>
+            )
           ) : (
             <p className="field-hint">
-              {pendingPhotoFile || pendingCertificateFile || pendingFeeReceiptFile
+              {hasPendingFiles
                 ? "Click Save & continue to store your documents."
                 : `Missing ${completion.missingFields.length} of ${completion.totalCount} required items: ${completion.missingFields.join(", ")}.`}
             </p>
@@ -450,13 +494,27 @@ export default function StudentProfileForm() {
               type="button"
               variant="secondary"
               onClick={() => goToStep(currentStep - 1)}
-              disabled={isSavingDocuments}
+              disabled={isSavingDocuments || submitVerification.isPending}
             >
               Back
             </Button>
-            <Button type="submit" disabled={isSavingDocuments}>
-              {isSavingDocuments ? "Saving..." : "Save & continue"}
-            </Button>
+            {isDocumentsSavedComplete && isSubmittedPending ? (
+              <Button type="button" disabled>
+                Sent
+              </Button>
+            ) : showVerifyAction ? (
+              <Button
+                type="button"
+                onClick={handleSubmitForVerification}
+                disabled={submitVerification.isPending}
+              >
+                {submitVerification.isPending ? "Submitting..." : "Verify"}
+              </Button>
+            ) : (
+              <Button type="submit" disabled={isSavingDocuments}>
+                {isSavingDocuments ? "Saving..." : "Save & continue"}
+              </Button>
+            )}
           </div>
         </form>
       )}

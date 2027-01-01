@@ -1,10 +1,16 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Download, LogOut, UserRoundCheck, UsersRound } from "lucide-react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import ErrorState from "../../components/common/ErrorState.jsx";
 import Button from "../../components/ui/Button.jsx";
 import Skeleton from "../../components/ui/Skeleton.jsx";
 import PageHeader from "../../components/layout/PageHeader.jsx";
+import { ROUTES } from "../../constants/routes.js";
+import { getStudents } from "../../features/admin/api.js";
+import StudentList from "../../features/admin/components/StudentList.jsx";
+import StudentProfileModal from "../../features/admin/components/StudentProfileModal.jsx";
 import { exportGatePassesCsv } from "../../features/dashboard/api.js";
 import PeriodTrendChart from "../../features/dashboard/components/PeriodTrendChart.jsx";
 import StatCard from "../../features/dashboard/components/StatCard.jsx";
@@ -17,6 +23,19 @@ function getServerErrorMessage(error, fallback) {
 export default function AdminDashboardPage() {
   const { data, isPending, isError, error, refetch } = useAdminSummary();
   const [isExporting, setIsExporting] = useState(false);
+  const [selectedStudentId, setSelectedStudentId] = useState(null);
+
+  const {
+    data: pendingData,
+    isLoading: isPendingLoading,
+    isError: isPendingError,
+    refetch: refetchPending,
+  } = useQuery({
+    queryKey: ["admin", "students", { page: 1, limit: 10, verificationStatus: "PENDING" }],
+    queryFn: () => getStudents({ page: 1, limit: 10, verificationStatus: "PENDING" }),
+  });
+
+  const pendingStudents = pendingData?.students || [];
 
   async function handleExportCsv() {
     setIsExporting(true);
@@ -105,6 +124,30 @@ export default function AdminDashboardPage() {
           </section>
         </>
       )}
+
+      <section className="content-section">
+        <div className="row-between section-head">
+          <h2>Pending Profile Verifications</h2>
+          <Link className="section-link" to={ROUTES.ADMIN_STUDENTS}>
+            View all students
+          </Link>
+        </div>
+        {isPendingLoading ? (
+          <Skeleton variant="card" height="120px" />
+        ) : isPendingError ? (
+          <ErrorState
+            message="Pending profile verifications could not be loaded."
+            onRetry={refetchPending}
+          />
+        ) : (
+          <StudentList students={pendingStudents} onSelect={setSelectedStudentId} />
+        )}
+      </section>
+
+      <StudentProfileModal
+        studentId={selectedStudentId}
+        onClose={() => setSelectedStudentId(null)}
+      />
     </>
   );
 }

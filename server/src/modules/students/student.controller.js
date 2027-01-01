@@ -1,5 +1,6 @@
 import {
   getOwnProfile,
+  submitForVerification,
   updateFeeReceipt,
   updateHostelCertificate,
   updateLivePhoto,
@@ -40,6 +41,14 @@ export async function uploadHostelCertificate(req, res) {
 
 export async function uploadFeeReceiptFile(req, res) {
   const profile = await updateFeeReceipt(req.user, req.file);
+  res.status(200).json({
+    success: true,
+    data: { profile },
+  });
+}
+
+export async function submitProfileVerification(req, res) {
+  const profile = await submitForVerification(req.user);
   res.status(200).json({
     success: true,
     data: { profile },

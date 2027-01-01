@@ -58,6 +58,11 @@ export const studentIdParamSchema = z.object({
   id: z.string().regex(OBJECT_ID_PATTERN, "Invalid student ID"),
 });
 
+export const studentDocumentParamSchema = z.object({
+  id: z.string().regex(OBJECT_ID_PATTERN, "Invalid student ID"),
+  docType: z.enum(["livePhoto", "hostelCertificate", "feeReceipt"]),
+});
+
 export const verifyStudentSchema = z
   .object({
     status: z.enum(["VERIFIED", "REJECTED"]),

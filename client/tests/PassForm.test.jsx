@@ -176,6 +176,57 @@ describe("PassForm", () => {
     expect(screen.getByRole("button", { name: /create gate pass/i })).toBeDisabled();
   });
 
+  it("blocks submit and shows pending verification banner when profile is complete but PENDING", () => {
+    setProfile({ ...COMPLETE_PROFILE, isComplete: true, verificationStatus: "PENDING" });
+    renderForm();
+
+    expect(
+      screen.getByText(
+        /your profile is 100% complete\. once the admin verifies your profile, you will be able to request a gate pass\./i,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /submit for verification/i })).toHaveAttribute(
+      "href",
+      "/student/profile",
+    );
+    expect(screen.getByRole("button", { name: /create gate pass/i })).toBeDisabled();
+  });
+
+  it("blocks submit and shows sent-for-verification banner when verificationRequestedAt is set", () => {
+    setProfile({
+      ...COMPLETE_PROFILE,
+      isComplete: true,
+      verificationStatus: "PENDING",
+      verificationRequestedAt: "2027-01-01T00:00:00.000Z",
+    });
+    renderForm();
+
+    expect(
+      screen.getByText(
+        /your profile has been sent to the admin for verification\. you can request a gate pass once it is verified\./i,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /create gate pass/i })).toBeDisabled();
+  });
+
+  it("blocks submit and shows rejection reason with resubmit link when profile is REJECTED", () => {
+    setProfile({
+      ...COMPLETE_PROFILE,
+      isComplete: true,
+      verificationStatus: "REJECTED",
+      verificationRemarks: "Blurry hostel certificate",
+    });
+    renderForm();
+
+    expect(screen.getByText(/rejected by an admin/i)).toBeInTheDocument();
+    expect(screen.getByText(/blurry hostel certificate/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /edit and resubmit your profile/i })).toHaveAttribute(
+      "href",
+      "/student/profile",
+    );
+    expect(screen.getByRole("button", { name: /create gate pass/i })).toBeDisabled();
+  });
+
   it("includes destination in the createPass payload when filled", async () => {
     createPass.mockResolvedValue({ pass: { id: "p1", passNumber: "GP-2612-0001" } });
     renderForm({ onSuccess: vi.fn() });

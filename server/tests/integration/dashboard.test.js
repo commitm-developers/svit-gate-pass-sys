@@ -80,6 +80,7 @@ describe("Dashboard counts stay in sync with the pass lifecycle", () => {
       parentName: "Patel Parent",
       livePhoto: { url: "https://example.com/photo.jpg" },
       hostelCertificate: { url: "https://example.com/certificate.pdf" },
+      verificationStatus: "VERIFIED",
     });
   }
 

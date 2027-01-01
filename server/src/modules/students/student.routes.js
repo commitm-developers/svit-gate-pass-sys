@@ -12,6 +12,7 @@ import {
 
 import {
   getProfile,
+  submitProfileVerification,
   updateProfile,
   uploadFeeReceiptFile,
   uploadHostelCertificate,
@@ -30,5 +31,6 @@ router.put("/", validate(updateProfileSchema), updateProfile);
 router.post("/photo", uploadPhoto, uploadLivePhoto);
 router.post("/certificate", uploadCertificate, uploadHostelCertificate);
 router.post("/fee-receipt", uploadFeeReceipt, uploadFeeReceiptFile);
+router.post("/submit-verification", submitProfileVerification);
 
 export default router;

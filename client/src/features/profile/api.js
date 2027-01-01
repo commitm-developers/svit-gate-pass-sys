@@ -11,6 +11,11 @@ export async function updateProfile(profile) {
   return data.data;
 }
 
+export async function submitProfileVerification() {
+  const { data } = await api.post("/profile/submit-verification");
+  return data.data;
+}
+
 export async function uploadLivePhoto(file) {
   const formData = new FormData();
   formData.append("photo", file);

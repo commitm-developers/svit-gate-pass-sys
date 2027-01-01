@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getProfile,
+  submitProfileVerification,
   updateProfile,
   uploadFeeReceipt,
   uploadHostelCertificate,
@@ -17,6 +18,16 @@ export function useUpdateProfile() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (profile) => updateProfile(profile),
+    onSuccess: (data) => {
+      queryClient.setQueryData(PROFILE_QUERY_KEY, data);
+    },
+  });
+}
+
+export function useSubmitVerification() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => submitProfileVerification(),
     onSuccess: (data) => {
       queryClient.setQueryData(PROFILE_QUERY_KEY, data);
     },

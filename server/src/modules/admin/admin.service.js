@@ -184,6 +184,7 @@ export async function listStudentAccounts({ page, limit, search, verificationSta
               isComplete: { $ifNull: ["$profile.isComplete", false] },
               verificationStatus: "$effectiveVerificationStatus",
               verificationRemarks: { $ifNull: ["$profile.verificationRemarks", ""] },
+              verificationRequestedAt: { $ifNull: ["$profile.verificationRequestedAt", null] },
               verifiedAt: { $ifNull: ["$profile.verifiedAt", null] },
             },
           },
@@ -257,4 +258,27 @@ export async function verifyStudentProfile(studentUserId, adminUserId, { status,
     ...profile,
     isActive: studentUser.isActive,
   };
+}
+
+export async function getStudentDocumentStream(studentUserId, docType) {
+  const studentUser = await findStudentUserOrThrow(studentUserId);
+  const profile = await getOwnProfile(studentUser);
+  const doc = profile?.[docType];
+
+  if (!doc?.url) {
+    throw new AppError(404, ERROR_CODES.NOT_FOUND, "Document not found");
+  }
+
+  const upstream = await fetch(doc.url);
+  if (!upstream.ok) {
+    throw new AppError(502, ERROR_CODES.UPLOAD_FAILED, "Could not load document from storage");
+  }
+
+  const buffer = Buffer.from(await upstream.arrayBuffer());
+  const contentType =
+    doc.mimeType ||
+    upstream.headers.get("content-type") ||
+    (doc.format === "pdf" ? "application/pdf" : "image/jpeg");
+
+  return { buffer, contentType };
 }

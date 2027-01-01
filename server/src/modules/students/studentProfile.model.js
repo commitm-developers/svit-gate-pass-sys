@@ -133,6 +133,10 @@ const studentProfileSchema = new mongoose.Schema(
       maxlength: 500,
       default: "",
     },
+    verificationRequestedAt: {
+      type: Date,
+      default: null,
+    },
     verifiedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

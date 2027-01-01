@@ -48,6 +48,11 @@ export default function PassForm({ onSuccess }) {
   }, [outTime, qrSettings]);
 
   const isProfileIncomplete = Boolean(profile && !profile.isComplete);
+  const isProfilePending = Boolean(
+    profile && profile.isComplete && profile.verificationStatus === "PENDING",
+  );
+  const isProfileRejected = Boolean(profile && profile.verificationStatus === "REJECTED");
+  const isProfileBlocked = isProfileIncomplete || isProfilePending || isProfileRejected;
   const roomLabel = [
     profile?.hostelBlock || profile?.hostelName,
     profile?.roomNumber || profile?.roomNo,
@@ -140,6 +145,27 @@ export default function PassForm({ onSuccess }) {
         </p>
       )}
 
+      {isProfilePending && (
+        <p className="field-error" role="alert">
+          {profile.verificationRequestedAt ? (
+            "Your profile has been sent to the admin for verification. You can request a gate pass once it is verified."
+          ) : (
+            <>
+              Your profile is 100% complete. Once the admin verifies your profile, you will be able
+              to request a gate pass. <Link to={ROUTES.PROFILE}>Submit for verification</Link>.
+            </>
+          )}
+        </p>
+      )}
+
+      {isProfileRejected && (
+        <p className="field-error" role="alert">
+          Your profile was rejected by an admin
+          {profile.verificationRemarks ? `: ${profile.verificationRemarks}. ` : ". "}
+          <Link to={ROUTES.PROFILE}>Edit and resubmit your profile</Link> for verification.
+        </p>
+      )}
+
       <div className="pass-form-section">
         <h2 className="pass-form-heading">Trip details</h2>
         <div className="profile-fields">
@@ -194,7 +220,7 @@ export default function PassForm({ onSuccess }) {
         Your QR code becomes active 1 hour before your selected out time and expires after your
         selected in time.
       </p>
-      <Button disabled={createPass.isPending || isProfileLoading || isProfileIncomplete}>
+      <Button disabled={createPass.isPending || isProfileLoading || isProfileBlocked}>
         {createPass.isPending ? "Creating pass..." : "Create gate pass"}
       </Button>
     </form>

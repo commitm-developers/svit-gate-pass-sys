@@ -15,6 +15,7 @@ import TimelineChart from "../../features/dashboard/components/TimelineChart.jsx
 import WeeklyChart from "../../features/dashboard/components/WeeklyChart.jsx";
 import { useDashboardStats } from "../../features/dashboard/hooks/useDashboardStats.js";
 import PassHistory from "../../features/gatepass/components/PassHistory.jsx";
+import { useProfile } from "../../features/profile/hooks/useProfile.js";
 
 function getServerErrorMessage(error, fallback) {
   return error?.response?.data?.error?.message || error?.response?.data?.message || fallback;
@@ -75,6 +76,15 @@ export default function StudentDashboardPage() {
   const auth = useContext(AuthContext);
   const user = auth?.user;
   const { data, isPending, isError, error, refetch } = useDashboardStats();
+  const { data: profileData } = useProfile();
+  const profile = profileData?.profile;
+
+  const isProfileIncomplete = Boolean(profile && !profile.isComplete);
+  const isProfilePending = Boolean(
+    profile && profile.isComplete && profile.verificationStatus === "PENDING",
+  );
+  const isProfileRejected = Boolean(profile && profile.verificationStatus === "REJECTED");
+  const isPassBlocked = isProfileIncomplete || isProfilePending || isProfileRejected;
 
   const totals = data?.totals;
   const currentPass = findCurrentPass(data?.timeline);
@@ -87,12 +97,56 @@ export default function StudentDashboardPage() {
           title={firstName ? `Hi, ${firstName}` : "Student dashboard"}
           description="Manage your gate pass requests, active pass status, and outing history."
           actions={
-            <Link className="button button-primary" to={ROUTES.CREATE_PASS}>
-              Request a pass
-            </Link>
+            isPassBlocked ? (
+              isProfilePending ? (
+                <button type="button" className="button button-primary" disabled>
+                  Request a pass
+                </button>
+              ) : (
+                <Link className="button button-secondary" to={ROUTES.PROFILE}>
+                  {isProfileRejected ? "Resubmit profile" : "Complete profile"}
+                </Link>
+              )
+            ) : (
+              <Link className="button button-primary" to={ROUTES.CREATE_PASS}>
+                Request a pass
+              </Link>
+            )
           }
         />
       </section>
+      {isProfileIncomplete && (
+        <section className="card content-section" role="alert">
+          <p className="field-error">
+            Your profile is incomplete. <Link to={ROUTES.PROFILE}>Complete your profile</Link> to
+            submit it for admin verification.
+          </p>
+        </section>
+      )}
+      {isProfilePending && (
+        <section className="card content-section" role="status">
+          <p className="field-error">
+            {profile.verificationRequestedAt ? (
+              "Your profile has been sent to the admin for verification. You can request a gate pass once it is verified."
+            ) : (
+              <>
+                Your profile is 100% complete. Once the admin verifies your profile, you will be
+                able to request a gate pass.{" "}
+                <Link to={ROUTES.PROFILE}>Submit for verification</Link>.
+              </>
+            )}
+          </p>
+        </section>
+      )}
+      {isProfileRejected && (
+        <section className="card content-section" role="alert">
+          <p className="field-error">
+            Your profile was rejected by an admin
+            {profile.verificationRemarks ? `: ${profile.verificationRemarks}. ` : ". "}
+            <Link to={ROUTES.PROFILE}>Edit and resubmit your profile</Link> for verification.
+          </p>
+        </section>
+      )}
       {isPending && (
         <div className="stack" role="status">
           <span className="sr-only">Loading dashboard...</span>

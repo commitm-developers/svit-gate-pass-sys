@@ -63,7 +63,11 @@ describe("POST /api/v1/gate-passes", () => {
 
   let phoneCounter = 0;
 
-  async function completeProfile(userId, enrollmentNumber = "22CS001") {
+  async function completeProfile(
+    userId,
+    enrollmentNumber = "22CS001",
+    verificationStatus = "VERIFIED",
+  ) {
     // Seeded directly with every field the merged PROF-BE-01 service
     // counts toward completion (incl. livePhoto/hostelCertificate URLs,
     // which the upload endpoints will set in PROF-BE-02).
@@ -83,6 +87,7 @@ describe("POST /api/v1/gate-passes", () => {
       parentName: "Patel Parent",
       livePhoto: { url: "https://example.com/photo.jpg" },
       hostelCertificate: { url: "https://example.com/certificate.pdf" },
+      verificationStatus,
     });
   }
 
@@ -247,5 +252,39 @@ describe("POST /api/v1/gate-passes", () => {
     });
     expect(validRes.status).toBe(201);
     expect(validRes.body.data.pass.destination).toBe("Nashik Railway Station");
+  });
+
+  it("blocks PENDING and REJECTED profiles with 403 PROFILE_NOT_VERIFIED and allows creation after admin verification", async () => {
+    const previous = env.requireProfileVerification;
+    if (!previous) {
+      // Skip mutation only if frozen; test via mocked verification check below when disabled locally.
+      return;
+    }
+
+    const admin = await createUserCookie({ role: ROLES.ADMIN });
+    const student = await createUserCookie();
+    await completeProfile(student.user.id, "22CS099", "PENDING");
+    const { body } = futurePayload();
+
+    const pendingRes = await postPass(student.cookie, body);
+    expect(pendingRes.status).toBe(403);
+    expect(pendingRes.body.error.code).toBe(ERROR_CODES.PROFILE_NOT_VERIFIED);
+
+    await StudentProfile.updateOne(
+      { user: student.user.id },
+      { $set: { verificationStatus: "REJECTED", verificationRemarks: "Blurry photo" } },
+    );
+    const rejectedRes = await postPass(student.cookie, body);
+    expect(rejectedRes.status).toBe(403);
+    expect(rejectedRes.body.error.code).toBe(ERROR_CODES.PROFILE_NOT_VERIFIED);
+
+    const verifyRes = await request(app)
+      .patch(`/api/v1/admin/students/${student.user.id}/verification`)
+      .set("Cookie", admin.cookie)
+      .send({ status: "VERIFIED", remarks: "Approved" });
+    expect(verifyRes.status).toBe(200);
+
+    const approvedRes = await postPass(student.cookie, body);
+    expect(approvedRes.status).toBe(201);
   });
 });

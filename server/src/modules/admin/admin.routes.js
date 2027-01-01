@@ -12,11 +12,13 @@ import {
   listStudents,
   resetSecurityPasswordHandler,
   verifyStudent,
+  viewStudentDocument,
 } from "./admin.controller.js";
 import {
   createSecuritySchema,
   resetSecurityPasswordSchema,
   securityIdParamSchema,
+  studentDocumentParamSchema,
   studentIdParamSchema,
   verifyStudentSchema,
 } from "./admin.validator.js";
@@ -42,6 +44,11 @@ router.patch(
 
 router.get("/students", listStudents);
 router.get("/students/:id", validate(studentIdParamSchema, "params"), getStudentDetail);
+router.get(
+  "/students/:id/documents/:docType",
+  validate(studentDocumentParamSchema, "params"),
+  viewStudentDocument,
+);
 router.patch(
   "/students/:id/verification",
   validate(studentIdParamSchema, "params"),
