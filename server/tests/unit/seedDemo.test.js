@@ -45,7 +45,7 @@ describe("seedDemo (QA-04)", () => {
     const result = await seedDemo({ password: testPassword });
 
     expect(result.users).toEqual({ created: 8, existing: 0 });
-    expect(result.passes).toEqual({ created: 7, existing: 0 });
+    expect(result.passes).toEqual({ created: 9, existing: 0 });
     expect(result.scanLogs.created).toBe(6);
 
     expect(await User.countDocuments({ role: ROLES.ADMIN })).toBe(1);
@@ -82,17 +82,17 @@ describe("seedDemo (QA-04)", () => {
 
     const first = await seedDemo({ password: "TestDemoPassword123" });
     expect(first.users).toEqual({ created: 7, existing: 1 });
-    expect(first.passes).toEqual({ created: 7, existing: 0 });
+    expect(first.passes).toEqual({ created: 9, existing: 0 });
     expect(first.accounts.admin).toBe(existingAdmin.email);
 
     const second = await seedDemo({ password: "TestDemoPassword123" });
     expect(second.users).toEqual({ created: 0, existing: 8 });
-    expect(second.passes).toEqual({ created: 0, existing: 7 });
+    expect(second.passes).toEqual({ created: 0, existing: 9 });
     expect(second.scanLogs.created).toBe(0);
 
     expect(await User.countDocuments({ role: ROLES.ADMIN })).toBe(1);
     expect(await User.countDocuments({})).toBe(8);
-    expect(await GatePass.countDocuments({})).toBe(7);
+    expect(await GatePass.countDocuments({})).toBe(9);
     expect(await ScanLog.countDocuments({})).toBe(6);
   });
 

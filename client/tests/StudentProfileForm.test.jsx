@@ -27,6 +27,7 @@ vi.mock("../src/features/auth/hooks/useAuth.js", () => ({
 vi.mock("../src/features/profile/api.js", () => ({
   getProfile: vi.fn(),
   updateProfile: vi.fn(),
+  submitProfileVerification: vi.fn(),
   uploadLivePhoto: vi.fn(),
   uploadHostelCertificate: vi.fn(),
   uploadFeeReceipt: vi.fn(),
@@ -378,14 +379,37 @@ describe("StudentProfileForm", () => {
       );
     });
 
-    expect(await screen.findByText(/100% complete/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        /your profile is 100% complete\. once the admin verifies your profile, you will be able to request a gate pass\./i,
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText(/fee receipt/i)).toBeInTheDocument();
     expect(screen.queryByText(/fee receipt verification/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/ai will extract/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /request a gate pass/i })).toHaveAttribute(
-      "href",
-      "/student/passes/new",
-    );
+    expect(screen.queryByRole("link", { name: /request a gate pass/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /save & continue/i })).not.toBeInTheDocument();
+
+    profileApi.submitProfileVerification.mockResolvedValueOnce({
+      profile: {
+        ...COMPLETE_PROFILE,
+        verificationStatus: "PENDING",
+        verificationRequestedAt: "2027-01-01T00:00:00.000Z",
+      },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^verify$/i }));
+
+    await waitFor(() => {
+      expect(profileApi.submitProfileVerification).toHaveBeenCalledTimes(1);
+    });
+
+    expect(
+      await screen.findByText(
+        /your profile has been sent to the admin for verification\. you can request a gate pass once it is verified\./i,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^sent$/i })).toBeDisabled();
   });
 
   it("uploads fee receipt in its own separate section without AI verification", async () => {

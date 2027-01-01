@@ -68,6 +68,10 @@ const gatePassSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    plannedOutAt: {
+      type: Date,
+      default: null,
+    },
     // When the student is expected back ("in-time" for the scan flow).
     // Set at pass creation (GP-BE-02); the expiry cron flags OUT passes
     // OVERDUE once this time plus the grace period has passed (GP-BE-05).
@@ -124,6 +128,30 @@ const gatePassSchema = new mongoose.Schema(
     cancelledAt: {
       type: Date,
       default: null,
+    },
+    approvedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    approvedAt: {
+      type: Date,
+      default: null,
+    },
+    rejectedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    rejectedAt: {
+      type: Date,
+      default: null,
+    },
+    rejectionReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
     },
     // Original signed QR token persisted at pass creation for historical
     // display. Hidden from default queries and pass.toJSON() so it is

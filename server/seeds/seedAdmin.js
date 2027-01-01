@@ -51,11 +51,18 @@ export async function seedAdmin(rawInput = env.admin) {
   const { username, email, password, name } = parsed.data;
 
   const existingAdmin = await User.findOne({ role: ROLES.ADMIN })
-    .select("username email role isActive")
+    .select("username email role isActive isEmailVerified")
     .lean();
 
   if (existingAdmin) {
-    return { created: false, reason: "Admin account already exists", user: existingAdmin };
+    if (!existingAdmin.isEmailVerified) {
+      await User.updateOne({ _id: existingAdmin._id }, { $set: { isEmailVerified: true } });
+    }
+    return {
+      created: false,
+      reason: "Admin account already exists",
+      user: { ...existingAdmin, isEmailVerified: true },
+    };
   }
 
   const conflictingUser = await User.findOne({ $or: [{ email }, { username }] })

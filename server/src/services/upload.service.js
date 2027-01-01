@@ -30,6 +30,7 @@ export function getSignedFileUrl(
   return cloudinary.utils.private_download_url(key, format, {
     resource_type: resourceType,
     expires_at: expiresAt,
+    attachment: false,
   });
 }
 

@@ -49,25 +49,36 @@ describe("CertificateUpload", () => {
     expect(screen.getByText(/selected file: hostel-letter\.pdf/i)).toBeInTheDocument();
   });
 
-  it("shows saved PDF preview and link when existingCertificate is a PDF", () => {
+  it("shows saved PDF inline viewer button when existingCertificate is a PDF", () => {
     render(
       <CertificateUpload
         existingCertificate={{
           url: "https://example.com/cert.pdf",
           mimeType: "application/pdf",
         }}
+        viewUrl="/api/v1/profile/documents/hostelCertificate"
       />,
     );
 
-    expect(screen.getByTitle(/uploaded hostel certificate pdf preview/i)).toHaveAttribute(
-      "src",
-      "https://example.com/cert.pdf",
-    );
-    expect(screen.getByRole("link", { name: /view uploaded pdf certificate/i })).toHaveAttribute(
-      "href",
-      "https://example.com/cert.pdf",
-    );
+    expect(
+      screen.getByRole("button", { name: /view uploaded pdf certificate/i }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /update certificate/i })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /view uploaded pdf/i })).not.toBeInTheDocument();
+  });
+
+  it("shows a fallback error message when a saved image fails to load", () => {
+    render(
+      <CertificateUpload
+        existingCertificate={{
+          url: "https://example.com/missing.png",
+          mimeType: "image/png",
+        }}
+      />,
+    );
+
+    fireEvent.error(screen.getByAltText(/uploaded hostel certificate/i));
+    expect(screen.getByText(/document unavailable — please re-upload\./i)).toBeInTheDocument();
   });
 
   it("shows an error for unsupported file types without calling onChange", () => {

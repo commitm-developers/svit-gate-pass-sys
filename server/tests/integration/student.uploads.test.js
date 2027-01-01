@@ -340,4 +340,44 @@ describe("Student profile photo/certificate uploads", () => {
     expect(gifRes.status).toBe(400);
     expect(gifRes.body.error.code).toBe(ERROR_CODES.INVALID_FILE_TYPE);
   });
+
+  it("streams uploaded documents inline with accurate Content-Type and returns 404 when missing", async () => {
+    const { cookie } = await createUserCookie();
+
+    const missingRes = await request(app)
+      .get("/api/v1/profile/documents/hostelCertificate")
+      .set("Cookie", cookie);
+    expect(missingRes.status).toBe(404);
+    expect(missingRes.body.error.code).toBe(ERROR_CODES.NOT_FOUND);
+
+    await attachFile(
+      request(app).post("/api/v1/profile/certificate").set("Cookie", cookie),
+      "certificate",
+      VALID_PDF,
+      "hostel.pdf",
+      "application/pdf",
+    );
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: { get: () => "application/pdf" },
+      arrayBuffer: async () =>
+        VALID_PDF.buffer.slice(VALID_PDF.byteOffset, VALID_PDF.byteOffset + VALID_PDF.byteLength),
+    });
+
+    try {
+      const viewRes = await request(app)
+        .get("/api/v1/profile/documents/hostelCertificate")
+        .set("Cookie", cookie);
+
+      expect(viewRes.status).toBe(200);
+      expect(viewRes.headers["content-type"]).toContain("application/pdf");
+      expect(viewRes.headers["content-disposition"]).toBe("inline");
+      expect(viewRes.headers["x-content-type-options"]).toBe("nosniff");
+      expect(viewRes.headers["cache-control"]).toBe("private, no-store");
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });

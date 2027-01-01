@@ -15,12 +15,22 @@ export default function CreatePassPage() {
     <>
       <PageHeader
         title="Request a gate pass"
-        description="Choose when you leave and when you expect to return. Your pass and QR are created instantly."
+        description="Choose when you leave and when you expect to return. Your request is sent to the admin for approval."
       />
       <PassForm onSuccess={setCreated} />
       {created && (
         <div className="content-section stack">
-          <PassCard pass={created.pass} qrToken={created.qrToken} student={student} />
+          {created.pass?.status === "PENDING" || !created.qrToken ? (
+            <section className="card" role="status">
+              <p className="field-label">Pending Admin Approval</p>
+              <p className="field-hint">
+                Your gate pass request is pending admin approval. You will receive the gate pass
+                once approved.
+              </p>
+            </section>
+          ) : (
+            <PassCard pass={created.pass} qrToken={created.qrToken} student={student} />
+          )}
           <div>
             <Link className="button button-secondary" to={ROUTES.HISTORY}>
               View pass history

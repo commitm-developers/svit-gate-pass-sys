@@ -1,8 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminDashboardPage from "../src/pages/admin/AdminDashboardPage.jsx";
+import { getStudents } from "../src/features/admin/api.js";
 import { exportGatePassesCsv, getAdminSummary } from "../src/features/dashboard/api.js";
+
+vi.mock("../src/features/admin/api.js", () => ({
+  getStudents: vi.fn(),
+  getStudentById: vi.fn(),
+  verifyStudentProfile: vi.fn(),
+}));
 
 vi.mock("../src/features/dashboard/api.js", () => ({
   getDashboardStats: vi.fn(),
@@ -29,7 +37,9 @@ function renderAdminPage() {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <AdminDashboardPage />
+      <MemoryRouter>
+        <AdminDashboardPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -37,6 +47,10 @@ function renderAdminPage() {
 describe("AdminDashboardPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getStudents.mockResolvedValue({
+      students: [],
+      pagination: { page: 1, totalPages: 1, total: 0 },
+    });
   });
 
   it("shows strength/present/outside cards, period counts and trend chart", async () => {
@@ -110,5 +124,29 @@ describe("AdminDashboardPage", () => {
 
     createObjectURL.mockRestore();
     revokeObjectURL.mockRestore();
+  });
+
+  it("renders pending profile verifications section", async () => {
+    getAdminSummary.mockResolvedValue(SUMMARY);
+    getStudents.mockResolvedValue({
+      students: [
+        {
+          id: "stu-1",
+          fullName: "Asha Rao",
+          username: "asha.rao",
+          hostelBlock: "A",
+          roomNumber: "204",
+          isComplete: true,
+          verificationStatus: "PENDING",
+        },
+      ],
+      pagination: { page: 1, totalPages: 1, total: 1 },
+    });
+
+    renderAdminPage();
+
+    expect(await screen.findByText("Pending Profile Verifications")).toBeInTheDocument();
+    expect((await screen.findAllByText("Asha Rao")).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /view profile/i })).toBeInTheDocument();
   });
 });

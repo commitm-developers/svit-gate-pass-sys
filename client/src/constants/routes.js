@@ -19,5 +19,7 @@ export const ROUTES = Object.freeze({
   ADMIN: "/admin",
   ADMIN_PROFILE: "/admin/profile",
   STUDENTS: "/admin/students",
+  STUDENTS_VERIFY: "/admin/students/verify",
+  GATEPASS_VERIFY: "/admin/gatepass/verify",
   SECURITY_STAFF: "/admin/security-staff",
 });

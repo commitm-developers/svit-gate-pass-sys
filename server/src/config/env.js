@@ -244,7 +244,7 @@ export const env = Object.freeze({
     }),
   }),
   passwordResetTokenTtlMs: data.PASSWORD_RESET_TOKEN_TTL_MS,
-  requireProfileVerification: data.REQUIRE_PROFILE_VERIFICATION === "true",
+  requireProfileVerification: data.REQUIRE_PROFILE_VERIFICATION !== "false",
   enableEmailOtp: data.ENABLE_EMAIL_OTP !== "false",
   emailOtp: Object.freeze({
     expiryMinutes: data.OTP_EXPIRY_MINUTES,

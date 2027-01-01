@@ -84,6 +84,7 @@ describe("Gate pass concurrency safety", () => {
       parentName: "Patel Parent",
       livePhoto: { url: "https://example.com/photo.jpg" },
       hostelCertificate: { url: "https://example.com/certificate.pdf" },
+      verificationStatus: "VERIFIED",
     });
   }
 
