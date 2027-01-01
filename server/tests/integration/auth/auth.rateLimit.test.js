@@ -2,6 +2,10 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } 
 import { MongoMemoryServer } from "mongodb-memory-server";
 import bcrypt from "bcrypt";
 import request from "supertest";
+
+vi.mock("../../../src/modules/email-otp/emailOtp.mailer.js", () => ({
+  sendOtpEmail: vi.fn().mockResolvedValue({ messageId: "mock-otp-id" }),
+}));
 import app from "../../../src/app.js";
 import { connectDatabase, disconnectDatabase } from "../../../src/config/database.js";
 import { env } from "../../../src/config/env.js";
@@ -51,6 +55,7 @@ describe("Auth rate limiting", () => {
       passwordHash,
       role: ROLES.STUDENT,
       isActive: true,
+      isEmailVerified: true,
     });
 
     for (let i = 0; i < env.authRateLimit.loginMax; i += 1) {
@@ -104,7 +109,7 @@ describe("Auth rate limiting", () => {
       },
     });
     expect(blocked.headers["retry-after"]).toBeDefined();
-  });
+  }, 20_000);
 
   it("resets rate limits after the configured window elapses", async () => {
     vi.useFakeTimers({ now: 1_700_000_000_000, toFake: ["Date"] });

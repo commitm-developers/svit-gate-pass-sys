@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { z } from "zod";
-import { normalizeError } from "../../src/middleware/errorHandler.js";
+import { isDatabaseError, normalizeError } from "../../src/middleware/errorHandler.js";
 import { AppError } from "../../src/utils/AppError.js";
 
 const dev = { isProduction: false };
@@ -58,5 +58,30 @@ describe("normalizeError", () => {
 
   it("shows unknown error messages outside production", () => {
     expect(normalizeError(new Error("boom"), dev).message).toBe("boom");
+  });
+
+  it("classifies a Mongo network failure as a logged database error with 503", () => {
+    const error = Object.assign(new Error("connection refused"), { name: "MongoNetworkError" });
+    expect(isDatabaseError(error)).toBe(true);
+    expect(normalizeError(error, dev)).toMatchObject({
+      status: 503,
+      code: "DATABASE_ERROR",
+      message: "Database unavailable. Please try again.",
+    });
+    expect(normalizeError(error, prod)).toMatchObject({
+      status: 503,
+      code: "DATABASE_ERROR",
+    });
+  });
+
+  it("classifies other Mongo server failures as 500 DATABASE_ERROR, not a generic bug", () => {
+    const error = Object.assign(new Error("write conflict"), { name: "MongoServerError" });
+    expect(isDatabaseError(error)).toBe(true);
+    expect(normalizeError(error, prod)).toMatchObject({
+      status: 500,
+      code: "DATABASE_ERROR",
+      message: "Something went wrong",
+    });
+    expect(normalizeError(new Error("ordinary bug"), dev).code).toBe("INTERNAL_ERROR");
   });
 });

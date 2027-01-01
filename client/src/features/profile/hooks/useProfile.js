@@ -1,10 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getProfile, updateProfile, uploadHostelCertificate, uploadLivePhoto } from "../api.js";
+import {
+  getProfile,
+  updateProfile,
+  uploadFeeReceipt,
+  uploadHostelCertificate,
+  uploadLivePhoto,
+} from "../api.js";
 
 export const PROFILE_QUERY_KEY = ["profile"];
 
-export function useProfile() {
-  return useQuery({ queryKey: PROFILE_QUERY_KEY, queryFn: getProfile });
+export function useProfile(options = {}) {
+  return useQuery({ queryKey: PROFILE_QUERY_KEY, queryFn: getProfile, ...options });
 }
 
 export function useUpdateProfile() {
@@ -35,6 +41,21 @@ export function useUploadHostelCertificate() {
         return uploadHostelCertificate(input.file, input.onProgress);
       }
       return uploadHostelCertificate(input);
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData(PROFILE_QUERY_KEY, data);
+    },
+  });
+}
+
+export function useUploadFeeReceipt() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) => {
+      if (input && typeof input === "object" && "file" in input) {
+        return uploadFeeReceipt(input.file, input.onProgress);
+      }
+      return uploadFeeReceipt(input);
     },
     onSuccess: (data) => {
       queryClient.setQueryData(PROFILE_QUERY_KEY, data);

@@ -16,8 +16,8 @@ function validateResetFields(password, confirmPassword) {
   const errors = {};
   if (!password) {
     errors.password = "Password is required";
-  } else if (password.length < 8) {
-    errors.password = "Password must be at least 8 characters";
+  } else if (password.length < 8 || password.length > 15) {
+    errors.password = "Password must be 8–15 characters";
   } else if (new TextEncoder().encode(password).length > MAX_BCRYPT_PASSWORD_BYTES) {
     errors.password = `Password must be at most ${MAX_BCRYPT_PASSWORD_BYTES} bytes`;
   } else if (!PASSWORD_LETTER_PATTERN.test(password) || !PASSWORD_NUMBER_PATTERN.test(password)) {
@@ -117,6 +117,8 @@ export default function ResetPasswordForm() {
         type="password"
         autoComplete="new-password"
         required
+        minLength={8}
+        maxLength={15}
         value={password}
         error={fieldErrors.password}
         onChange={(event) => {

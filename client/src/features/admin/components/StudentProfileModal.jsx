@@ -121,6 +121,22 @@ export default function StudentProfileModal({ studentId, onClose }) {
             ) : (
               <p className="field-hint">No hostel certificate uploaded.</p>
             )}
+
+            {student.feeReceipt?.url ? (
+              <div>
+                <p className="field-label">Fee receipt</p>
+                <a
+                  href={student.feeReceipt.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="certificate-link"
+                >
+                  Open fee receipt
+                </a>
+              </div>
+            ) : (
+              <p className="field-hint">No fee receipt uploaded.</p>
+            )}
           </div>
 
           <Input

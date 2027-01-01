@@ -16,11 +16,18 @@ export function usePassDetail(passId) {
   });
 }
 
+function invalidatePassData(queryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["gate-passes"] }),
+    queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+  ]);
+}
+
 export function useCreatePass() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createPass,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["gate-passes"] }),
+    onSuccess: () => invalidatePassData(queryClient),
   });
 }
 
@@ -28,6 +35,6 @@ export function useCancelPass() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: cancelPass,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["gate-passes"] }),
+    onSuccess: () => invalidatePassData(queryClient),
   });
 }

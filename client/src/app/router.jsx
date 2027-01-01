@@ -9,18 +9,28 @@ import { ROLES } from "../constants/roles.js";
 import { ROUTES } from "../constants/routes.js";
 
 const LandingPage = lazy(() => import("../pages/public/LandingPage.jsx"));
+const FeaturesPage = lazy(() => import("../pages/public/FeaturesPage.jsx"));
+const AboutPage = lazy(() => import("../pages/public/AboutPage.jsx"));
+const ContactPage = lazy(() => import("../pages/public/ContactPage.jsx"));
 const LoginPage = lazy(() => import("../pages/public/LoginPage.jsx"));
 const RegisterPage = lazy(() => import("../pages/public/RegisterPage.jsx"));
 const ForgotPasswordPage = lazy(() => import("../pages/public/ForgotPasswordPage.jsx"));
 const ResetPasswordPage = lazy(() => import("../pages/public/ResetPasswordPage.jsx"));
+const VerifyEmailPage = lazy(() => import("../features/email-otp/pages/VerifyEmailPage.jsx"));
+const HelpPage = lazy(() => import("../pages/public/HelpPage.jsx"));
+const HowItWorksPage = lazy(() => import("../pages/public/HowItWorksPage.jsx"));
+const PrivacyPolicyPage = lazy(() => import("../pages/public/PrivacyPolicyPage.jsx"));
 const NotFoundPage = lazy(() => import("../pages/public/NotFoundPage.jsx"));
+
 const StudentDashboardPage = lazy(() => import("../pages/student/StudentDashboardPage.jsx"));
 const ProfilePage = lazy(() => import("../pages/student/ProfilePage.jsx"));
 const CreatePassPage = lazy(() => import("../pages/student/CreatePassPage.jsx"));
 const HistoryPage = lazy(() => import("../pages/student/HistoryPage.jsx"));
+
 const ScannerPage = lazy(() => import("../pages/security/ScannerPage.jsx"));
 const StaffDashboardPage = lazy(() => import("../pages/security/StaffDashboardPage.jsx"));
 const SecurityProfilePage = lazy(() => import("../pages/security/SecurityProfilePage.jsx"));
+
 const AdminDashboardPage = lazy(() => import("../pages/admin/AdminDashboardPage.jsx"));
 const AdminProfilePage = lazy(() => import("../pages/admin/AdminProfilePage.jsx"));
 const StudentsPage = lazy(() => import("../pages/admin/StudentsPage.jsx"));
@@ -42,6 +52,9 @@ function withSuspense(element) {
 
 export const router = createBrowserRouter([
   { path: ROUTES.HOME, element: withSuspense(<LandingPage />) },
+  { path: "/features", element: withSuspense(<FeaturesPage />) },
+  { path: "/about", element: withSuspense(<AboutPage />) },
+  { path: "/contact", element: withSuspense(<ContactPage />) },
   {
     element: <PublicLayout />,
     children: [
@@ -49,8 +62,15 @@ export const router = createBrowserRouter([
       { path: ROUTES.REGISTER, element: withSuspense(<RegisterPage />) },
       { path: ROUTES.FORGOT_PASSWORD, element: withSuspense(<ForgotPasswordPage />) },
       { path: ROUTES.RESET_PASSWORD, element: withSuspense(<ResetPasswordPage />) },
+      ...(import.meta.env.VITE_ENABLE_EMAIL_OTP !== "false"
+        ? [{ path: ROUTES.VERIFY_EMAIL, element: withSuspense(<VerifyEmailPage />) }]
+        : []),
+      { path: ROUTES.HELP, element: withSuspense(<HelpPage />) },
+      { path: ROUTES.HOW_IT_WORKS, element: withSuspense(<HowItWorksPage />) },
+      { path: ROUTES.PRIVACY_POLICY, element: withSuspense(<PrivacyPolicyPage />) },
     ],
   },
+
   {
     element: <ProtectedRoute />,
     children: [
@@ -87,5 +107,6 @@ export const router = createBrowserRouter([
       },
     ],
   },
+
   { path: "*", element: withSuspense(<NotFoundPage />) },
 ]);

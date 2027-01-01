@@ -126,8 +126,9 @@ describe("PassHistory", () => {
 
     await waitFor(() => {
       const lastCall = getPasses.mock.calls.at(-1)[0];
-      expect(new Date(lastCall.from).getTime()).toBe(new Date(2026, 0, 15).getTime());
-      expect(new Date(lastCall.to).getTime()).toBe(new Date(2026, 0, 20, 23, 59, 59).getTime());
+      // Date filters are IST calendar days regardless of the device timezone.
+      expect(new Date(lastCall.from).toISOString()).toBe("2026-01-14T18:30:00.000Z");
+      expect(new Date(lastCall.to).toISOString()).toBe("2026-01-20T18:29:59.999Z");
     });
   });
 

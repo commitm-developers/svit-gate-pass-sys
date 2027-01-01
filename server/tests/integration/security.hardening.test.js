@@ -43,6 +43,7 @@ describe("Security hardening (QA-03)", () => {
       name: "Guard Test",
       role: ROLES.SECURITY,
       isActive: true,
+      isEmailVerified: true,
       ...overrides,
     });
 

@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import process from "node:process";
 import { expect, test } from "@playwright/test";
+import { toIstDateTimeInputValue } from "../src/utils/ist.js";
 
 // jsonwebtoken lives in the server's dependencies; reuse it to forge
 // an expired QR token exactly like the server integration suites do.
@@ -13,11 +14,7 @@ const STUDENT = { email: "student@e2e.local", password: "Student123!" };
 const SECURITY = { email: "security@e2e.local", password: "Security123!" };
 
 function formatLocalDateTime(date) {
-  const pad = (value) => String(value).padStart(2, "0");
-  return (
-    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
-    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
-  );
+  return toIstDateTimeInputValue(date);
 }
 
 async function signIn(page, credentials) {
