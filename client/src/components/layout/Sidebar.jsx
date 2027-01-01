@@ -1,4 +1,5 @@
 import {
+  ClipboardCheck,
   GraduationCap,
   History,
   LayoutDashboard,
@@ -31,6 +32,12 @@ const ROLE_LINKS = {
       shortLabel: "Students verify",
       to: ROUTES.STUDENTS_VERIFY,
       Icon: GraduationCap,
+    },
+    {
+      label: "GatePass Verify",
+      shortLabel: "Pass verify",
+      to: ROUTES.GATEPASS_VERIFY,
+      Icon: ClipboardCheck,
     },
     { label: "Security staff", shortLabel: "Staff", to: ROUTES.SECURITY_STAFF, Icon: ShieldCheck },
     { label: "My profile", shortLabel: "Profile", to: ROUTES.ADMIN_PROFILE, Icon: UserRound },

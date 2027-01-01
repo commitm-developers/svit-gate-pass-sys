@@ -98,7 +98,11 @@ export default function PassForm({ onSuccess }) {
         outTime: outDate.toISOString(),
         inTime: inDate.toISOString(),
       });
-      toast.success("Gate pass created.");
+      toast.success(
+        data?.pass?.status === "PENDING"
+          ? "Gate pass request sent for admin approval."
+          : "Gate pass created.",
+      );
       if (onSuccess) {
         onSuccess(data);
       } else {

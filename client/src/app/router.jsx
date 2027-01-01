@@ -34,6 +34,7 @@ const SecurityProfilePage = lazy(() => import("../pages/security/SecurityProfile
 const AdminDashboardPage = lazy(() => import("../pages/admin/AdminDashboardPage.jsx"));
 const AdminProfilePage = lazy(() => import("../pages/admin/AdminProfilePage.jsx"));
 const StudentsPage = lazy(() => import("../pages/admin/StudentsPage.jsx"));
+const GatePassVerifyPage = lazy(() => import("../pages/admin/GatePassVerifyPage.jsx"));
 const SecurityStaffPage = lazy(() => import("../pages/admin/SecurityStaffPage.jsx"));
 
 function PageFallback() {
@@ -104,6 +105,7 @@ export const router = createBrowserRouter([
                 element: <Navigate to={ROUTES.STUDENTS_VERIFY} replace />,
               },
               { path: ROUTES.STUDENTS_VERIFY, element: withSuspense(<StudentsPage />) },
+              { path: ROUTES.GATEPASS_VERIFY, element: withSuspense(<GatePassVerifyPage />) },
               { path: ROUTES.SECURITY_STAFF, element: withSuspense(<SecurityStaffPage />) },
             ],
           },

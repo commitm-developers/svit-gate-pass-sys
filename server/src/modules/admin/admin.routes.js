@@ -6,8 +6,10 @@ import { validate } from "../../middleware/validate.middleware.js";
 import {
   createSecurity,
   deactivateSecurity,
+  decideGatePass,
   getSecurityDetail,
   getStudentDetail,
+  listGatePassRequests,
   listSecurity,
   listStudents,
   resetSecurityPasswordHandler,
@@ -16,6 +18,8 @@ import {
 } from "./admin.controller.js";
 import {
   createSecuritySchema,
+  decideGatePassSchema,
+  gatePassIdParamSchema,
   resetSecurityPasswordSchema,
   securityIdParamSchema,
   studentDocumentParamSchema,
@@ -54,6 +58,14 @@ router.patch(
   validate(studentIdParamSchema, "params"),
   validate(verifyStudentSchema),
   verifyStudent,
+);
+
+router.get("/gate-passes", listGatePassRequests);
+router.patch(
+  "/gate-passes/:id/decision",
+  validate(gatePassIdParamSchema, "params"),
+  validate(decideGatePassSchema),
+  decideGatePass,
 );
 
 export default router;

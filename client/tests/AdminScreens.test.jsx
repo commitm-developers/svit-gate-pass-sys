@@ -153,7 +153,7 @@ describe("Admin StudentsPage", () => {
 
     renderWithQuery(<StudentsPage />);
 
-    expect(await screen.findByText("Asha Rao")).toBeInTheDocument();
+    expect((await screen.findAllByText("Asha Rao")).length).toBeGreaterThan(0);
 
     fireEvent.change(screen.getByLabelText(/search students/i), {
       target: { value: "204" },
@@ -165,7 +165,7 @@ describe("Admin StudentsPage", () => {
         page: 1,
         limit: 20,
         search: "204",
-        verificationStatus: "",
+        verificationStatus: "PENDING",
       });
     });
 

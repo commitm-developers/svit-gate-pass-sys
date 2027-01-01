@@ -107,6 +107,7 @@ describe("Dashboard counts stay in sync with the pass lifecycle", () => {
     const studentB = await createUserCookie();
     await completeProfile(studentA.user.id);
     await completeProfile(studentB.user.id);
+    const admin = await createUserCookie({ role: ROLES.ADMIN });
     const security = await createUserCookie({ role: ROLES.SECURITY });
 
     const createA = await request(app)
@@ -119,6 +120,17 @@ describe("Dashboard counts stay in sync with the pass lifecycle", () => {
       .set("Cookie", studentB.cookie)
       .send(futurePayload());
     expect(createB.status).toBe(201);
+
+    const approveA = await request(app)
+      .patch(`/api/v1/admin/gate-passes/${createA.body.data.pass.id}/decision`)
+      .set(cookieHeader(admin.cookie))
+      .send({ decision: "APPROVED" });
+    expect(approveA.status).toBe(200);
+    const approveB = await request(app)
+      .patch(`/api/v1/admin/gate-passes/${createB.body.data.pass.id}/decision`)
+      .set(cookieHeader(admin.cookie))
+      .send({ decision: "APPROVED" });
+    expect(approveB.status).toBe(200);
 
     const studentStats = await request(app)
       .get("/api/v1/dashboard/student/stats")

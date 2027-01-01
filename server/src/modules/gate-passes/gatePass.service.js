@@ -51,6 +51,8 @@ export async function createGatePass({
   student,
   purpose = "",
   destination = "",
+  status = PASS_STATUSES.GENERATED,
+  plannedOutAt = null,
   validFrom = null,
   validTo = null,
   expectedReturnAt = null,
@@ -65,8 +67,10 @@ export async function createGatePass({
     ...(_id ? { _id } : {}),
     passNumber,
     student,
+    status,
     purpose,
     destination,
+    plannedOutAt,
     validFrom,
     validTo,
     expectedReturnAt,
@@ -131,13 +135,6 @@ export async function createPassForStudent({
   }
 
   const passId = new mongoose.Types.ObjectId();
-  const validFrom = new Date(outTime.getTime() - env.passEarlyCheckinMs);
-  const validTo = new Date(inTime.getTime() + env.passOverdueGraceMs);
-  const { token: qrToken } = signQrToken({
-    passId: String(passId),
-    validFrom,
-    validTo,
-  });
 
   let pass;
   try {
@@ -146,10 +143,12 @@ export async function createPassForStudent({
       student: studentId,
       purpose,
       destination,
-      validFrom,
-      validTo,
+      status: PASS_STATUSES.PENDING,
+      plannedOutAt: outTime,
+      validFrom: outTime,
+      validTo: inTime,
       expectedReturnAt: inTime,
-      qrToken,
+      qrToken: "",
       activeKey: String(studentId),
     });
   } catch (error) {
@@ -168,7 +167,64 @@ export async function createPassForStudent({
     throw error;
   }
 
-  return { pass: pass.toJSON(), qrToken };
+  return { pass: pass.toJSON(), qrToken: null };
+}
+
+export async function decideGatePassRequest({ passId, adminUserId, decision, reason = "" }) {
+  const pass = await GatePass.findById(passId);
+  if (!pass) {
+    throw passNotFoundError();
+  }
+
+  if (pass.status !== PASS_STATUSES.PENDING) {
+    throw new AppError(
+      409,
+      ERROR_CODES.INVALID_STATUS_TRANSITION,
+      `Gate pass is already ${pass.status}`,
+    );
+  }
+
+  if (decision === "REJECTED") {
+    const rejected = await transitionPassStatusAtomically(
+      pass.id,
+      PASS_STATUSES.PENDING,
+      PASS_STATUSES.REJECTED,
+      {
+        extraFields: {
+          rejectedBy: adminUserId,
+          rejectionReason: reason,
+        },
+      },
+    );
+    return { pass: rejected.toJSON(), qrToken: null };
+  }
+
+  const outTime = pass.plannedOutAt || pass.validFrom || new Date();
+  const inTime =
+    pass.expectedReturnAt || pass.validTo || new Date(outTime.getTime() + 60 * 60 * 1000);
+  const validFrom = new Date(outTime.getTime() - env.passEarlyCheckinMs);
+  const validTo = new Date(inTime.getTime() + env.passOverdueGraceMs);
+  const { token: qrToken } = signQrToken({
+    passId: pass.id,
+    validFrom,
+    validTo,
+  });
+
+  const approved = await transitionPassStatusAtomically(
+    pass.id,
+    PASS_STATUSES.PENDING,
+    PASS_STATUSES.GENERATED,
+    {
+      extraFields: {
+        validFrom,
+        validTo,
+        qrToken,
+        approvedBy: adminUserId,
+      },
+    },
+  );
+
+  return { pass: approved.toJSON(), qrToken };
 }
 
 // --- List / detail / cancel (GP-BE-04) ---
@@ -237,7 +293,10 @@ async function loadPassForUser({ requesterId, role, passId, includeQrToken = fal
 
 export async function getPassForUser({ requesterId, role, passId }) {
   const pass = await loadPassForUser({ requesterId, role, passId, includeQrToken: true });
-  const qrToken = pass.qrToken || null;
+  const qrToken =
+    pass.status === PASS_STATUSES.PENDING || pass.status === PASS_STATUSES.REJECTED
+      ? null
+      : pass.qrToken || null;
 
   const guardIds = [pass.exitedBy, pass.enteredBy].filter(Boolean);
   const [studentUser, profile, guards] = await Promise.all([

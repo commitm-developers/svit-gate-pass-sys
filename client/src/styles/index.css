@@ -5351,3 +5351,143 @@ tbody tr:last-child td {
     margin-top: 24px;
   }
 }
+
+/* Admin verify filter tabs & responsive mobile accordion list */
+.admin-filter-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-filter-tabs .button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.desktop-only-table {
+  display: none;
+}
+
+.mobile-accordion-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.mobile-accordion-item {
+  border: 1px solid var(--border, rgba(15, 23, 42, 0.1));
+  border-radius: 14px;
+  background: var(--surface, rgba(255, 255, 255, 0.9));
+  overflow: hidden;
+}
+
+.mobile-accordion-summary {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+
+.mobile-accordion-title {
+  min-width: 0;
+  flex: 1;
+}
+
+.mobile-accordion-title strong {
+  display: block;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mobile-accordion-title span {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--text-muted, #64748b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mobile-accordion-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.mobile-accordion-chevron {
+  transition: transform 0.2s ease;
+  color: var(--text-muted, #64748b);
+}
+
+.mobile-accordion-item[data-open="true"] .mobile-accordion-chevron {
+  transform: rotate(180deg);
+}
+
+.mobile-accordion-body {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.75rem 0.9rem 0.9rem;
+  border-top: 1px solid var(--border, rgba(15, 23, 42, 0.08));
+  font-size: 0.85rem;
+}
+
+.mobile-accordion-grid {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.mobile-accordion-grid p {
+  margin: 0;
+}
+
+.mobile-accordion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.mobile-accordion-actions .button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  justify-content: center;
+  text-align: center;
+}
+
+@media (max-width: 340px) {
+  .mobile-accordion-actions {
+    flex-direction: column;
+  }
+
+  .mobile-accordion-actions .button {
+    width: 100%;
+  }
+}
+
+@media (min-width: 768px) {
+  .admin-filter-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .desktop-only-table {
+    display: block;
+  }
+
+  .mobile-accordion-list {
+    display: none;
+  }
+}

@@ -49,3 +49,15 @@ export async function deactivateSecurityStaff(id) {
   const { data } = await api.patch(`/admin/security/${id}/deactivate`);
   return data.data;
 }
+
+export async function getAdminGatePasses({ page = 1, limit = 20, status = "" } = {}) {
+  const params = { page, limit };
+  if (status) params.status = status;
+  const { data } = await api.get("/admin/gate-passes", { params });
+  return data.data;
+}
+
+export async function decideGatePass(id, payload) {
+  const { data } = await api.patch(`/admin/gate-passes/${id}/decision`, payload);
+  return data.data;
+}

@@ -146,7 +146,7 @@ describe("AdminDashboardPage", () => {
     renderAdminPage();
 
     expect(await screen.findByText("Pending Profile Verifications")).toBeInTheDocument();
-    expect(await screen.findByText("Asha Rao")).toBeInTheDocument();
+    expect((await screen.findAllByText("Asha Rao")).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: /view profile/i })).toBeInTheDocument();
   });
 });

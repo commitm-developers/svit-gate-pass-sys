@@ -7,6 +7,8 @@ import { User } from "../auth/user.model.js";
 import { getOwnProfile } from "../students/student.service.js";
 import { StudentProfile } from "../students/studentProfile.model.js";
 import { StaffProfile } from "../staff-profile/staffProfile.model.js";
+import { GatePass } from "../gate-passes/gatePass.model.js";
+import { decideGatePassRequest } from "../gate-passes/gatePass.service.js";
 
 export async function createSecurityAccount({ username, email, password, name }) {
   const existing = await User.findOne({ $or: [{ email }, { username }] })
@@ -282,3 +284,64 @@ export async function getStudentDocumentStream(studentUserId, docType) {
 
   return { buffer, contentType };
 }
+
+export async function listAdminGatePasses({ page = 1, limit = 20, status }) {
+  const query = status ? { status } : {};
+  const skip = (page - 1) * limit;
+
+  const [passes, total] = await Promise.all([
+    GatePass.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+    GatePass.countDocuments(query),
+  ]);
+
+  const studentIds = [...new Set(passes.map((pass) => String(pass.student)))];
+  const [users, profiles] = studentIds.length
+    ? await Promise.all([
+        User.find({ _id: { $in: studentIds } })
+          .select("name username email")
+          .lean(),
+        StudentProfile.find({ user: { $in: studentIds } })
+          .select("user fullName department year roomNumber")
+          .lean(),
+      ])
+    : [[], []];
+
+  const userById = new Map(users.map((u) => [String(u._id), u]));
+  const profileByUserId = new Map(profiles.map((p) => [String(p.user), p]));
+
+  return {
+    passes: passes.map((pass) => {
+      const studentId = String(pass.student);
+      const user = userById.get(studentId);
+      const profile = profileByUserId.get(studentId);
+      return {
+        id: String(pass._id),
+        passNumber: pass.passNumber,
+        status: pass.status,
+        purpose: pass.purpose || "",
+        destination: pass.destination || "",
+        plannedOutAt: pass.plannedOutAt || pass.validFrom || null,
+        expectedReturnAt: pass.expectedReturnAt || pass.validTo || null,
+        rejectionReason: pass.rejectionReason || "",
+        createdAt: pass.createdAt,
+        student: {
+          id: studentId,
+          fullName: profile?.fullName || user?.name || "",
+          username: user?.username || "",
+          email: user?.email || "",
+          department: profile?.department || "",
+          year: profile?.year ?? null,
+          roomNumber: profile?.roomNumber || "",
+        },
+      };
+    }),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
+}
+
+export { decideGatePassRequest };

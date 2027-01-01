@@ -12,11 +12,13 @@ const TERMINAL_STATUSES = new Set(TERMINAL_PASS_STATUSES);
 
 // Status -> document field stamped with the transition time.
 const STATUS_TIMESTAMP_FIELDS = Object.freeze({
+  GENERATED: "approvedAt",
   OUT: "outAt",
   OVERDUE: "overdueAt",
   RETURNED: "returnedAt",
   EXPIRED: "expiredAt",
   CANCELLED: "cancelledAt",
+  REJECTED: "rejectedAt",
 });
 
 export function canTransition(fromStatus, toStatus) {

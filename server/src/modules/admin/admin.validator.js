@@ -72,3 +72,29 @@ export const verifyStudentSchema = z
     path: ["remarks"],
     message: "Remarks are required when rejecting a profile",
   });
+
+export const listAdminGatePassesQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  status: z
+    .enum([
+      "PENDING",
+      "GENERATED",
+      "OUT",
+      "OVERDUE",
+      "RETURNED",
+      "EXPIRED",
+      "CANCELLED",
+      "REJECTED",
+    ])
+    .optional(),
+});
+
+export const gatePassIdParamSchema = z.object({
+  id: z.string().regex(OBJECT_ID_PATTERN, "Invalid gate pass ID"),
+});
+
+export const decideGatePassSchema = z.object({
+  decision: z.enum(["APPROVED", "REJECTED"]),
+  reason: z.string().trim().max(500).optional().default(""),
+});

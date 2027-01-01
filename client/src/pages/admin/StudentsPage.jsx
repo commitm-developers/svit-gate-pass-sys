@@ -12,7 +12,7 @@ import StudentProfileModal from "../../features/admin/components/StudentProfileM
 export default function StudentsPage() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [verificationStatus, setVerificationStatus] = useState("");
+  const [verificationStatus, setVerificationStatus] = useState("PENDING");
   const [page, setPage] = useState(1);
   const [selectedStudentId, setSelectedStudentId] = useState(null);
 
@@ -37,6 +37,33 @@ export default function StudentsPage() {
         description="Search students by name, username, or room and review their profiles."
       />
 
+      <div
+        className="admin-filter-tabs content-section"
+        role="tablist"
+        aria-label="Filter students by status"
+      >
+        {[
+          { label: "Pending", value: "PENDING" },
+          { label: "Approved", value: "VERIFIED" },
+          { label: "Rejected", value: "REJECTED" },
+          { label: "All", value: "" },
+        ].map((tab) => (
+          <Button
+            key={tab.label}
+            type="button"
+            role="tab"
+            aria-selected={verificationStatus === tab.value}
+            variant={verificationStatus === tab.value ? "primary" : "secondary"}
+            onClick={() => {
+              setVerificationStatus(tab.value);
+              setPage(1);
+            }}
+          >
+            {tab.label}
+          </Button>
+        ))}
+      </div>
+
       <form
         className="inline-form glass filter-panel content-section"
         onSubmit={handleSearchSubmit}
@@ -48,23 +75,6 @@ export default function StudentsPage() {
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="Name, username, or room number"
         />
-        <div className="field">
-          <label htmlFor="verification-filter">Verification status</label>
-          <select
-            id="verification-filter"
-            className="input"
-            value={verificationStatus}
-            onChange={(e) => {
-              setVerificationStatus(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">All statuses</option>
-            <option value="PENDING">Pending</option>
-            <option value="VERIFIED">Verified</option>
-            <option value="REJECTED">Rejected</option>
-          </select>
-        </div>
         <Button type="submit">Search</Button>
       </form>
 
