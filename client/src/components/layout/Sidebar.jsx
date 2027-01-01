@@ -26,7 +26,12 @@ const ROLE_LINKS = {
   ],
   [ROLES.ADMIN]: [
     { label: "Dashboard", shortLabel: "Home", to: ROUTES.ADMIN, Icon: LayoutDashboard },
-    { label: "Students", shortLabel: "Students", to: ROUTES.STUDENTS, Icon: GraduationCap },
+    {
+      label: "Student verify",
+      shortLabel: "Students verify",
+      to: ROUTES.STUDENTS_VERIFY,
+      Icon: GraduationCap,
+    },
     { label: "Security staff", shortLabel: "Staff", to: ROUTES.SECURITY_STAFF, Icon: ShieldCheck },
     { label: "My profile", shortLabel: "Profile", to: ROUTES.ADMIN_PROFILE, Icon: UserRound },
   ],

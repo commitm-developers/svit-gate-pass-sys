@@ -434,6 +434,7 @@ export default function StudentProfileForm() {
             <CertificateUpload
               onChange={handleCertificateChange}
               existingCertificate={profile?.hostelCertificate}
+              viewUrl="/api/v1/profile/documents/hostelCertificate"
               isUploading={isSavingDocuments && Boolean(pendingCertificateFile)}
               uploadProgress={certificateProgress}
               error={certificateError}
@@ -441,6 +442,7 @@ export default function StudentProfileForm() {
             <CertificateUpload
               onChange={handleFeeReceiptChange}
               existingCertificate={profile?.feeReceipt}
+              viewUrl="/api/v1/profile/documents/feeReceipt"
               isUploading={isSavingDocuments && Boolean(pendingFeeReceiptFile)}
               uploadProgress={feeReceiptProgress}
               error={feeReceiptError}

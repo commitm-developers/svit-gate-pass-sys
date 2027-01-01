@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 import ProtectedRoute from "../routes/ProtectedRoute.jsx";
 import RoleRoute from "../routes/RoleRoute.jsx";
 import AppLayout from "../components/layout/AppLayout.jsx";
@@ -99,7 +99,11 @@ export const router = createBrowserRouter([
             children: [
               { path: ROUTES.ADMIN, element: withSuspense(<AdminDashboardPage />) },
               { path: ROUTES.ADMIN_PROFILE, element: withSuspense(<AdminProfilePage />) },
-              { path: ROUTES.STUDENTS, element: withSuspense(<StudentsPage />) },
+              {
+                path: ROUTES.STUDENTS,
+                element: <Navigate to={ROUTES.STUDENTS_VERIFY} replace />,
+              },
+              { path: ROUTES.STUDENTS_VERIFY, element: withSuspense(<StudentsPage />) },
               { path: ROUTES.SECURITY_STAFF, element: withSuspense(<SecurityStaffPage />) },
             ],
           },

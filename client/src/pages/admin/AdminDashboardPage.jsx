@@ -128,7 +128,7 @@ export default function AdminDashboardPage() {
       <section className="content-section">
         <div className="row-between section-head">
           <h2>Pending Profile Verifications</h2>
-          <Link className="section-link" to={ROUTES.ADMIN_STUDENTS}>
+          <Link className="section-link" to={ROUTES.STUDENTS_VERIFY}>
             View all students
           </Link>
         </div>

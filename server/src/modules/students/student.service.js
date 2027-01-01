@@ -348,3 +348,29 @@ export async function updateFeeReceipt(user, file) {
 
   return formatProfileResponse(profile, user);
 }
+
+export async function getOwnDocumentStream(user, docType) {
+  const profile = await getOwnProfile(user);
+  const doc = profile?.[docType];
+
+  if (!doc?.url) {
+    throw new AppError(404, ERROR_CODES.NOT_FOUND, "Document not found");
+  }
+
+  const upstream = await fetch(doc.url);
+  if (!upstream.ok) {
+    throw new AppError(
+      upstream.status === 404 ? 404 : 502,
+      upstream.status === 404 ? ERROR_CODES.NOT_FOUND : ERROR_CODES.UPLOAD_FAILED,
+      upstream.status === 404 ? "Document not found" : "Could not load document from storage",
+    );
+  }
+
+  const buffer = Buffer.from(await upstream.arrayBuffer());
+  const contentType =
+    doc.mimeType ||
+    upstream.headers.get("content-type") ||
+    (doc.format === "pdf" ? "application/pdf" : "image/jpeg");
+
+  return { buffer, contentType };
+}

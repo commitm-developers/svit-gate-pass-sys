@@ -17,9 +17,10 @@ import {
   uploadFeeReceiptFile,
   uploadHostelCertificate,
   uploadLivePhoto,
+  viewOwnDocument,
 } from "./student.controller.js";
 
-import { updateProfileSchema } from "./student.validator.js";
+import { studentDocumentParamSchema, updateProfileSchema } from "./student.validator.js";
 
 const router = Router();
 
@@ -32,5 +33,6 @@ router.post("/photo", uploadPhoto, uploadLivePhoto);
 router.post("/certificate", uploadCertificate, uploadHostelCertificate);
 router.post("/fee-receipt", uploadFeeReceipt, uploadFeeReceiptFile);
 router.post("/submit-verification", submitProfileVerification);
+router.get("/documents/:docType", validate(studentDocumentParamSchema, "params"), viewOwnDocument);
 
 export default router;

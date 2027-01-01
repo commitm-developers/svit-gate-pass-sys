@@ -1,11 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { AlertCircle, UploadCloud } from "lucide-react";
+import { AlertCircle, FileText, UploadCloud } from "lucide-react";
 import Button from "../../../components/ui/Button.jsx";
+import DocumentViewerModal from "../../admin/components/DocumentViewerModal.jsx";
 import { validateCertificateFile } from "../utils/profileValidation.js";
 
 export default function CertificateUpload({
   onChange,
   existingCertificate = null,
+  viewUrl = "",
   isUploading = false,
   uploadProgress = null,
   error = "",
@@ -21,6 +23,8 @@ export default function CertificateUpload({
   const [previewUrl, setPreviewUrl] = useState("");
   const [previewName, setPreviewName] = useState("");
   const [previewKind, setPreviewKind] = useState("");
+  const [savedImageFailed, setSavedImageFailed] = useState(false);
+  const [viewerDoc, setViewerDoc] = useState(null);
 
   useEffect(() => {
     return () => {
@@ -29,6 +33,13 @@ export default function CertificateUpload({
       }
     };
   }, [previewUrl]);
+
+  const savedUrl = existingCertificate?.url || "";
+  const effectiveViewUrl = viewUrl || savedUrl;
+
+  useEffect(() => {
+    setSavedImageFailed(false);
+  }, [savedUrl, viewUrl]);
 
   function clearPreview() {
     if (previewUrl) {
@@ -69,11 +80,23 @@ export default function CertificateUpload({
     onChange?.(file);
   }
 
-  const savedUrl = existingCertificate?.url || "";
-  const savedIsPdf = existingCertificate?.mimeType === "application/pdf" || /\.pdf/i.test(savedUrl);
+  const savedIsPdf =
+    existingCertificate?.mimeType === "application/pdf" ||
+    existingCertificate?.format === "pdf" ||
+    /\.pdf(?:[?#]|$)/i.test(savedUrl);
   const displayError = localError || error;
   const progressValue =
     typeof uploadProgress === "number" ? Math.max(0, Math.min(100, uploadProgress)) : 0;
+
+  function openSavedViewer() {
+    if (!effectiveViewUrl) return;
+    setViewerDoc({
+      label: documentLabel.charAt(0).toUpperCase() + documentLabel.slice(1),
+      url: effectiveViewUrl,
+      mimeType: existingCertificate?.mimeType || (savedIsPdf ? "application/pdf" : "image/jpeg"),
+      format: existingCertificate?.format || (savedIsPdf ? "pdf" : ""),
+    });
+  }
 
   return (
     <div className="certificate-upload">
@@ -172,21 +195,41 @@ export default function CertificateUpload({
       ) : savedUrl ? (
         <div className="certificate-preview">
           {savedIsPdf ? (
-            <>
-              <iframe
-                src={savedUrl}
-                title={`Uploaded ${documentLabel} PDF preview`}
-                className="pdf-preview"
-              />
-              <a href={savedUrl} target="_blank" rel="noreferrer" className="certificate-link">
+            <div className="certificate-actions-row">
+              <span
+                className="field-hint"
+                style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
+              >
+                <FileText size={16} aria-hidden="true" />
+                {`Uploaded PDF ${documentLabel.replace(/^hostel\s+/i, "")}`}
+              </span>
+              <Button type="button" variant="secondary" onClick={openSavedViewer}>
                 {`View uploaded PDF ${documentLabel.replace(/^hostel\s+/i, "")}`}
-              </a>
-            </>
+              </Button>
+            </div>
+          ) : savedImageFailed ? (
+            <p className="field-error" role="alert">
+              Document unavailable — please re-upload.
+            </p>
           ) : (
-            <img src={savedUrl} alt={`Uploaded ${documentLabel}`} className="camera-preview" />
+            <div className="form-stack">
+              <img
+                src={savedUrl}
+                alt={`Uploaded ${documentLabel}`}
+                className="camera-preview"
+                onError={() => setSavedImageFailed(true)}
+                onClick={openSavedViewer}
+                style={{ cursor: "pointer" }}
+              />
+              <Button type="button" variant="secondary" onClick={openSavedViewer}>
+                {`View ${documentLabel}`}
+              </Button>
+            </div>
           )}
         </div>
       ) : null}
+
+      <DocumentViewerModal document={viewerDoc} onClose={() => setViewerDoc(null)} />
     </div>
   );
 }
