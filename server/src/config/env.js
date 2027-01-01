@@ -87,24 +87,11 @@ const baseSchema = z.object({
       .min(0)
       .default(60 * 60 * 1000),
   ),
-  EMAIL_PROVIDER: z.preprocess(
-    (value) => (value === "" || value === "resend" || value === "smtp" ? undefined : value),
-    z.enum(["console", "brevo", "ses"]).default("console"),
-  ),
-  EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().trim().optional()),
-  EMAIL_FROM_NAME: z.preprocess(
-    emptyToUndefined,
-    z.string().trim().min(1).default("SVIT Gate Pass"),
-  ),
-  BREVO_API_KEY: z.preprocess(emptyToUndefined, z.string().trim().optional()),
-  BREVO_API_URL: z.preprocess(
-    emptyToUndefined,
-    z.string().trim().url().default("https://api.brevo.com/v3/smtp/email"),
-  ),
-  AWS_SES_REGION: z.preprocess(emptyToUndefined, z.string().trim().min(1).default("ap-south-1")),
-  AWS_SES_ACCESS_KEY_ID: z.preprocess(emptyToUndefined, z.string().trim().optional()),
-  AWS_SES_SECRET_ACCESS_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
-  AWS_SES_SESSION_TOKEN: z.preprocess(emptyToUndefined, z.string().optional()),
+  MAIL_HOST: z.preprocess(emptyToUndefined, z.string().trim().optional()),
+  MAIL_PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().default(587)),
+  MAIL_USER: z.preprocess(emptyToUndefined, z.string().trim().optional()),
+  MAIL_PASS: z.preprocess(emptyToUndefined, z.string().optional()),
+  MAIL_FROM: z.preprocess(emptyToUndefined, z.string().trim().optional()),
   PASSWORD_RESET_TOKEN_TTL_MS: z.preprocess(
     emptyToUndefined,
     z.coerce
@@ -228,20 +215,12 @@ export const env = Object.freeze({
   passOverdueGraceMs: data.PASS_OVERDUE_GRACE_MS,
   passMaxDurationMs: data.PASS_MAX_DURATION_MS,
   passEarlyCheckinMs: data.PASS_EARLY_CHECKIN_MS,
-  email: Object.freeze({
-    provider: data.EMAIL_PROVIDER,
-    from: data.EMAIL_FROM || data.OTP_EMAIL_FROM || "",
-    fromName: data.EMAIL_FROM_NAME,
-    brevo: Object.freeze({
-      apiKey: data.BREVO_API_KEY || "",
-      apiUrl: data.BREVO_API_URL,
-    }),
-    ses: Object.freeze({
-      region: data.AWS_SES_REGION,
-      accessKeyId: data.AWS_SES_ACCESS_KEY_ID || "",
-      secretAccessKey: data.AWS_SES_SECRET_ACCESS_KEY || "",
-      sessionToken: data.AWS_SES_SESSION_TOKEN || "",
-    }),
+  mail: Object.freeze({
+    host: data.MAIL_HOST || "",
+    port: data.MAIL_PORT,
+    user: data.MAIL_USER || "",
+    pass: data.MAIL_PASS || "",
+    from: data.MAIL_FROM || data.OTP_EMAIL_FROM || data.MAIL_USER || "",
   }),
   passwordResetTokenTtlMs: data.PASSWORD_RESET_TOKEN_TTL_MS,
   requireProfileVerification: data.REQUIRE_PROFILE_VERIFICATION === "true",
@@ -250,6 +229,6 @@ export const env = Object.freeze({
     expiryMinutes: data.OTP_EXPIRY_MINUTES,
     maxAttempts: data.OTP_MAX_ATTEMPTS,
     resendCooldownSeconds: data.OTP_RESEND_COOLDOWN_SECONDS,
-    from: data.OTP_EMAIL_FROM || data.EMAIL_FROM || "",
+    from: data.OTP_EMAIL_FROM || data.MAIL_FROM || data.MAIL_USER || "",
   }),
 });

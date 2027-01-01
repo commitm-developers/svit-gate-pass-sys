@@ -1,13 +1,12 @@
 import { env } from "../../config/env.js";
-import { sendEmail } from "../../services/email.service.js";
+import { sendMail } from "../../utils/mailer.js";
 
 /**
- * Sends a 6-digit registration OTP email using the unified HTTP email service
- * (Brevo / AWS SES / console — no nodemailer dependency).
+ * Sends a 6-digit registration OTP email using the pooled Nodemailer SMTP mailer.
  */
 export async function sendOtpEmail(toEmail, otp, options = {}) {
   const expiryMinutes = options.expiryMinutes ?? env.emailOtp.expiryMinutes;
-  const from = options.from ?? (env.emailOtp.from || env.email.from);
+  const from = options.from ?? (env.emailOtp.from || env.mail.from);
 
   const subject = "Verify your SVIT Gate Pass email";
   const text = [
@@ -23,11 +22,11 @@ export async function sendOtpEmail(toEmail, otp, options = {}) {
     `<p>This code expires in ${expiryMinutes} minutes. If you did not create an account, you can ignore this email.</p>`,
   ].join("");
 
-  return sendEmail(
+  return sendMail(
     { to: toEmail, subject, text, html },
     {
       ...options,
-      from,
+      ...(from ? { from } : {}),
     },
   );
 }
